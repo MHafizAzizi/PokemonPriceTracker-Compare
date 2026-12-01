@@ -1,11 +1,11 @@
 # Card Price Tracker
 
-Find the cheapest shop for every Pokémon card you are hunting. Tick the cards you find, note the shop (or the
-seller in a Facebook group or on Carousell) and the price, and the page shows the cheapest one for each card.
+Find the cheapest shop for every Pokémon card you are hunting. Tick the cards you find and note the price and the
+shop, or the seller in a Facebook group or on Carousell. The page shows the cheapest shop for each card.
 
 **Open it: https://mhafizazizi.github.io/PokemonPriceTracker-Compare/**
 
-![Card list with three shops recorded for one card; the cheapest, RM 18, is highlighted](docs/readme/tracker.png)
+![Card list with three shops recorded for one card. The cheapest, RM 18, is highlighted](docs/readme/tracker.png)
 
 - **Free, no account, works offline.** One web page. It runs on a phone too.
 - **Your prices stay on your device.** They are saved in your own browser and are never uploaded.
@@ -21,32 +21,35 @@ seller in a Facebook group or on Carousell) and the price, and the page shows th
    shop count to compare every shop. Bought it? Mark it **Owned**.
 4. **Back up.** Your data lives only in this browser, so press **Back up** now and then.
 
-## What's inside
+## What is inside
 
 - **Built-in collections:** Wobbuffet, Yuka Morii, Asako Ito and Chaos Rising, with English, Japanese,
   Chinese and Korean prints.
-- **Card catalog:** about 87,000 cards from 597 sets (EN, JP, CN, KR) to build your own collections from.
-- **Filters and sorts:** language, era, set, rarity, finish, product, type and shop; sort by any column.
+- **Card catalog:** about 87,500 cards from 599 sets (EN, JP, CN, KR) to build your own collections from.
+- **Filters and sorts:** filter by language, era, set, rarity, finish, product, type and shop. Sort by any column.
 - **Binder view:** binder pages from 2×2 to 4×4 pockets, each English card followed by its other-language prints.
-  Cards you don't own show their scan in a tile with the card number, finish and set logo. Tick pockets to mark
+  Cards you do not own show their scan in a tile with the card number, finish and set logo. Tick pockets to mark
   several cards owned at once, take cards out of the binder, or **Save layout** so cards keep their pockets.
 - **Shopping trip:** enter prices stall by stall, then get a buy list grouped by shop with totals.
 - **Export:** print the binder pages or save them as PDF (grey scan, placeholder, colour scan or Both for cards you
-  don't own), or a ☐ / ✅ checklist in Excel, one tab per era.
-- **Stores view:** every shop, venue and seller you have recorded.
+  do not own), or a ☐ / ✅ checklist in Excel, one tab per era.
+- **Stores view:** every shop, venue and seller that you recorded.
 
-![Binder page in Both view: cards you own show their scan, cards you don't own show the scan with number, finish and set logo](docs/readme/binder.png)
+![Binder page in Both view. Owned cards show their scan. Other cards show the scan with number, finish and set logo](docs/readme/binder.png)
 
 ### Extra pages
 
 - **[JP vs EN prices](https://mhafizazizi.github.io/PokemonPriceTracker-Compare/jp-en/yuka-morii/)**: for each
   Japanese print, the Japan sold price (Mercari) against the English card (TCGplayer, eBay asking and sold), in USD or JPY.
-  Also for [Wobbuffet](https://mhafizazizi.github.io/PokemonPriceTracker-Compare/jp-en/wobbuffet/).
+  Also for [Wobbuffet](https://mhafizazizi.github.io/PokemonPriceTracker-Compare/jp-en/wobbuffet/),
+  [Asako Ito](https://mhafizazizi.github.io/PokemonPriceTracker-Compare/jp-en/asako-ito/) and the
+  [Japanese 30th Celebration](https://mhafizazizi.github.io/PokemonPriceTracker-Compare/jp-en/30th-jp/).
 - **[Market report](https://mhafizazizi.github.io/PokemonPriceTracker-Compare/market/)**: listings recorded from
   local shops and marketplaces.
-- **[Sealed products](https://mhafizazizi.github.io/PokemonPriceTracker-Compare/sealed/)**: 2,186 boxes, ETBs, tins,
-  blisters, packs and decks from the XY era on, each with a fair price in RM (median of its last 4 sold weeks on TCGplayer).
-  Type the price you see in a shop to get Deal / Fair / Overpriced, and compare how each era's products moved.
+- **[Sealed products](https://mhafizazizi.github.io/PokemonPriceTracker-Compare/sealed/)**: 2,107 boxes, ETBs, tins,
+  blisters, packs and decks from the XY era on. Each has its set, a fair price in RM (median of its last 4 sold weeks
+  on TCGplayer) and, for 1,448 of them, the US launch price (MSRP). Type the price you see in a shop to get Deal / Fair
+  / Overpriced, and compare how each era's products moved.
 - Every page has the same switch at the top of the left rail: **Cards | Market | JP vs EN | Sealed**.
 
 Prices on these pages are snapshots from the date shown on each page, not live prices.
@@ -55,8 +58,9 @@ Prices on these pages are snapshots from the date shown on each page, not live p
 
 **1 December 2026**
 - **Sealed**: a **Set** column you can sort by. Tins, boxes and blisters that TCGplayer files under "Miscellaneous" now
-  show their real set and their real era. If a product holds packs from many sets, its set is "No set". More products have an
-  MSRP (1,448 of 2,107). An MSRP note that starts with "derived" is the standard price for that kind of product.
+  show their real set and their real era. If a product holds packs from many sets, its set is "No set". More
+  products have an MSRP (1,448 of 2,107). An MSRP note that starts with "derived" is the standard price for that
+  kind of product.
 
 **27 November 2026**
 - **Sealed**: new **Set type** filter: Main set, Special set, Deck, Promo, or No set (tins, collection boxes and
@@ -65,23 +69,23 @@ Prices on these pages are snapshots from the date shown on each page, not live p
   once. **Delete these N** deletes every card in the filter. A copy is kept under Restore before every delete.
 
 **24 November 2026**
-- **Sealed**: new **MSRP** column (US launch retail price, with how far the fair price is above or below it;
-  sortable) for the special sets from Sun & Moon on and the Mega Evolution sets. The fair price now follows a product
+- **Sealed**: new sortable **MSRP** column (US launch retail price, with how far the fair price is above or below
+  it) for the special sets from Sun & Moon on and the Mega Evolution sets. The fair price now follows a product
   that rose or fell four weeks in a row (newest week) instead of lagging behind it.
 
 **16 November 2026**
 - **Sealed products** is now its own page: fair price in RM, a price check box and an era chart. It left the card
   tracker, which loads faster. Every page has the new **Cards | Market | JP vs EN | Sealed** switch.
-- Binder: the Both tile is now the only view for cards you don't own (the Cards / Placeholders buttons are gone).
+- Binder: the Both tile is now the only view for cards you do not own (the Cards / Placeholders buttons are gone).
   **Export** still prints grey scans, placeholders, colour scans or Both, with Both as the default.
 - Card list: the **Finish** column is now a coloured tag (Holo, Reverse, 1st Edition, Poké Ball, Master Ball) and stays
   visible with the filter panel open on a laptop screen.
 - Binder: **Save layout** keeps every card in its page and pocket. A card you remove from the binder leaves an empty
-  pocket, and new cards go after the saved ones. **Update** saves the pockets again; **Re-sort** goes back to the
+  pocket, and new cards go after the saved ones. **Update** saves the pockets again. **Re-sort** goes back to the
   normal binder order.
 
 **15 November 2026**
-- Binder: new **Both** view for cards you don't own. The tile shows the card scan, its number and finish
+- Binder: new **Both** view for cards you do not own. The tile shows the card scan, its number and finish
   beside it, and a large set logo. The same layout can be printed from **Export**.
 - Card scans now show for cards in collections you made yourself, and many Japanese scans are sharper.
 
