@@ -53,6 +53,11 @@ Prices on these pages are snapshots from the date shown on each page, not live p
 
 ## Updates
 
+**1 December 2026**
+- **Sealed**: a **Set** column you can sort by. Tins, boxes and blisters that TCGplayer files under "Miscellaneous" now
+  show their real set and their real era. If a product holds packs from many sets, its set is "No set". More products have an
+  MSRP (1,448 of 2,107). An MSRP note that starts with "derived" is the standard price for that kind of product.
+
 **27 November 2026**
 - **Sealed**: new **Set type** filter: Main set, Special set, Deck, Promo, or No set (tins, collection boxes and
   blisters with packs from many sets). The era chart follows it, so you can compare special sets with main sets.
