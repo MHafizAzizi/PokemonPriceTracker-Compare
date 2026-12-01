@@ -415,7 +415,7 @@ section { margin-bottom: 28px; }
 </div>
 <button type="button" id="detScrim" aria-label="Close product" hidden></button>
 <div id="det" role="dialog" aria-modal="true" aria-labelledby="detH" hidden></div>
-<script src="sealed.js?v=d7bd45b040"></script>
+<script src="sealed.js?v=9711bf492a"></script>
 <script>
 // Sealed products page (2026-11-16, spec docs/superpowers/specs/2026-11-16-sealed-page-design.md): built for judging a local
 // shop price. Data: data/sealed.js from scripts/sealed_prices.py (weekly TCGplayer sold prices, last 52 weeks, USD).
@@ -474,7 +474,7 @@ const F = { q: '', era: [], k: [], type: [], set: [], lang: [], sort: 'sold', di
 const match = (r, skip) => FK.every(k => k === skip || !F[k].length || F[k].includes(r[k]))
   && (!F.q || F.q.split(/\s+/).every(w => (r.name + ' ' + r.set + ' ' + r.type + ' ' + r.era).toLowerCase().includes(w)));
 // sort keys: natural order first ('asc'); 'desc' flips it; products without the sort value stay last either way
-const SORTS = { sold: [r => r.sold, -1], cheapest: [r => (r.fairInfo ? r.fairInfo.fair : null), 1], rise: [r => r.change, -1], msrp: [r => r.vsMsrp, -1], name: [r => r.name, 1] };
+const SORTS = { sold: [r => r.sold, -1], cheapest: [r => (r.fairInfo ? r.fairInfo.fair : null), 1], rise: [r => r.change, -1], set: [r => r.set, 1], msrp: [r => r.vsMsrp, -1], name: [r => r.name, 1] };
 function filtered() {
   const [get, d] = SORTS[F.sort] || SORTS.sold, s = F.dir === 'desc' ? -d : d;
   const out = rows().filter(r => match(r, null));
@@ -510,7 +510,7 @@ function fairCell(r) {
     : f.trend ? `${f.trend === 'up' ? 'rising' : 'falling'}, newest week` : '';
   return `<td class="r fairc${stale || thin ? ' muted' : ''}"><b>${money(f.fair)}</b>${note ? `<div class="sm">${note}</div>` : ''}</td>`;
 }
-const TH = [['name', 'Product', ''], [null, 'Type', 'hs'], ['cheapest', 'Fair price', 'r'], ['msrp', 'MSRP', 'r hs'], [null, 'Range, 4 wks', 'r hs'], ['rise', '52 wks', 'r'], ['sold', 'Sold', 'r']];
+const TH = [['name', 'Product', ''], ['set', 'Set', 'hs'], [null, 'Type', 'hs'], ['cheapest', 'Fair price', 'r'], ['msrp', 'MSRP', 'r hs'], [null, 'Range, 4 wks', 'r hs'], ['rise', '52 wks', 'r'], ['sold', 'Sold', 'r']];
 const th = ([k, label, cls]) => { if (!k) return `<th class="${cls}">${label}</th>`; const on = F.sort === k;
   return `<th class="${cls}"${on ? ` aria-sort="${(SORTS[k][1] > 0) === (F.dir === 'asc') ? 'ascending' : 'descending'}"` : ''}><button type="button" class="sh${on ? ' on' : ''}" data-sort="${k}">${label}<span aria-hidden="true">${on ? (F.dir === 'asc' ? '↓' : '↑') : '↕'}</span></button></th>`; };
 function drawTable(all) {
@@ -523,12 +523,12 @@ function drawTable(all) {
   $('pgTop').innerHTML = $('pgBot').innerHTML = pager;
   $('tHead').innerHTML = `<tr><th class="img"><span class="vh">Image</span></th>${TH.map(th).join('')}</tr>`;
   $('tBody').innerHTML = out.map(r => `<tr data-id="${r.id}" tabindex="0"><td class="img">${img(r)}</td>
-      <td class="card"><span class="cn">${esc(r.name)}</span><div class="sm">${esc(r.lang)} · ${esc(r.set)}</div></td>
-      <td class="hs">${esc(r.type)}</td>${fairCell(r)}
+      <td class="card"><span class="cn">${esc(r.name)}</span><div class="sm">${esc(r.lang)}</div></td>
+      <td class="hs">${esc(r.set)}</td><td class="hs">${esc(r.type)}</td>${fairCell(r)}
       <td class="r num hs">${r.msrp ? `${money(r.msrp)}${r.vsMsrp != null ? `<div class="sm ${r.vsMsrp > 0 ? 'up' : 'dn'}">${pct(r.vsMsrp)}</div>` : ''}` : '<span class="sm muted">–</span>'}</td>
       <td class="r num hs sm">${r.fairInfo && r.fairInfo.n > 1 ? money(r.fairInfo.lo) + ' – ' + money(r.fairInfo.hi) : ''}</td>
       <td class="r num ${r.change > 0 ? 'up' : r.change < 0 ? 'dn' : ''}">${pct(r.change)}</td><td class="r num">${n(r.sold)}</td></tr>`).join('')
-    || '<tr><td colspan="8" class="muted">No products match. <button type="button" class="linkish" data-reset>Reset filters</button></td></tr>';
+    || '<tr><td colspan="9" class="muted">No products match. <button type="button" class="linkish" data-reset>Reset filters</button></td></tr>';
 }
 
 // ---------- line chart (product drawer + era chart) ----------
