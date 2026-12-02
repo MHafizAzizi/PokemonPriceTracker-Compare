@@ -2735,7 +2735,7 @@ function sideHtml(c, all) {
   // jp_en_trends.html, sealed.html. ?collection= is the name slug (market_compare.py COLLECTIONS keys), not the random id.
   const pages = !!(SEED && SEED.thumbDir), slug = c ? c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : '';
   // tabs with a JP vs EN page: add a name after running build_jp_en_trends.py "<name>" --docs (2026-11-13)
-  const JPEN_TABS = ['Wobbuffet', 'Yuka Morii', '30th (JP)', 'Asako Ito'];
+  const JPEN_TABS = ['Wobbuffet', 'Yuka Morii', '30th (JP)', 'Asako Ito', 'Armarouge Ceruledge and Charcadet'];
   const jpenHref = c && JPEN_TABS.includes(c.name) ? (pages ? 'jp-en/' + slug + '/' : '../' + c.name + '/jp_en_trends.html') : '';
   try { localStorage.setItem('cpt-col', slug); localStorage.setItem('cpt-jpen', jpenHref); } catch (e) { /* the sealed page then uses defaults */ }
   const seg = (label, href, cur) => (cur ? `<a aria-current="page" href="">${label}</a>` : href ? `<a href="${esc(href)}">${label}</a>` : `<a aria-disabled="true">${label}</a>`);
