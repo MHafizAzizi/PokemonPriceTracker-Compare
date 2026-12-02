@@ -530,7 +530,14 @@ button:active:not(:disabled), .btn:active, a.pill-link:active { transform: trans
   .sgroup { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px 12px; }
   .sgroup h2 { display: flex; align-items: baseline; gap: 8px; font-size: 14px; margin: 12px 0 8px; }
   .sgroup h2 small { margin-left: auto; font: 12px var(--font); color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
-  .store { display: grid; grid-template-columns: minmax(0, 1fr) 80px 40px 36px 104px; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+  .store, .svh { display: grid; grid-template-columns: minmax(0, 1fr) 80px 40px 36px 104px; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+  .svh { grid-template-columns: minmax(0, 1fr) 80px 40px 152px; cursor: pointer; list-style: none; }
+  .svh::-webkit-details-marker { display: none; }
+  .svh .sn { padding-left: 18px; position: relative; }
+  .svh .sn::before { content: ''; position: absolute; left: 2px; top: 6px; border: 5px solid transparent; border-left-color: var(--muted); transition: transform .15s; transform-origin: 2px 5px; }
+  .svenue[open] > .svh .sn::before { transform: rotate(90deg); }
+  .svh:hover strong { color: var(--accent); }
+  .svenue > .store { padding-left: 18px; }
   .sn { display: grid; min-width: 0; }
   .sn strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
   .sgroup.bench h2 .muted { font-size: 12px; font-weight: 400; }
@@ -549,6 +556,7 @@ button:active:not(:disabled), .btn:active, a.pill-link:active { transform: trans
   .scol select { font: 13px var(--font); padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); max-width: 260px; }
   @media (min-width: 901px) { .ctbl.stp th:nth-child(8) { width: 150px; } .ctbl.stp th:nth-child(9) { width: 100px; } .ctbl.stp th:nth-child(10) { width: 110px; } }
   .sn .muted { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sgroup.bench .sn .muted { white-space: normal; }   /* the note says what the price is: wrap it, do not cut it */
   .sbar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
   .sbar i { display: block; height: 100%; background: var(--accent); }
   .slc { font: 13px var(--mono); text-align: right; }
@@ -647,6 +655,8 @@ button:active:not(:disabled), .btn:active, a.pill-link:active { transform: trans
     .head .sp { flex-basis: 100%; height: 0; }
     .head .tripbtn, .head > .pane[data-id="det"] { display: none; }
     .store { grid-template-columns: minmax(0, 1fr) 40px 36px; }
+    .svh { grid-template-columns: minmax(0, 1fr) 40px 36px; }
+    .svh .sbar { display: none; }
     .store .sbar, .store .sacts { display: none; }
     .tbl table, .tbl tbody { display: block; }
     .tbl thead { display: none; }
@@ -660,7 +670,6 @@ button:active:not(:disabled), .btn:active, a.pill-link:active { transform: trans
     .chip > .muted { font-size: 12px; }
     .chip > b, .chip > i { grid-column: 2; grid-row: 1 / 3; }
     .chip.best > b, .chip.best > i { grid-row: 2 / 4; }
-    .sopen .snote { display: none; }
     /* card rows: 2 lines (name + meta; Edit / Owned under it), cheapest and shops on the right */
     .resbar .fopen { display: inline-flex; align-items: center; border-color: var(--accent); color: var(--accent); min-height: 44px; }
     .resbar .ftags { display: none; }
@@ -2659,6 +2668,9 @@ function tripView(c, all, cards) {
 function linkBits(st) {
   const links = [['website', 'Web'], ['ig', 'IG'], ['fb', 'FB'], ['x', 'X'], ['other', 'Link']]
     .filter(([k]) => st[k]).map(([k, lab]) => `<a href="${esc(st[k])}" target="_blank" rel="noopener">${lab}</a>`);
+  // Shopee shops recorded with only "Shopee shop id N" in the notes get a shop link (2026-12-02, user)
+  const sid = !links.length && /shopee/i.test(st.venue || '') && /shop id (\d+)/i.exec(st.notes || '');
+  if (sid) links.push(`<a href="https://shopee.com.my/shop/${sid[1]}" target="_blank" rel="noopener">Shop</a>`);
   return links.join('');
 }
 // Sidebar and detail panel can each be hidden; the choice is kept per device (not in backups).
@@ -2667,6 +2679,7 @@ const narrow = () => matchMedia('(max-width: 900px)').matches;
 const ui = (() => { try { return { side: true, view: 'list', ...JSON.parse(localStorage.getItem(UI_KEY) || '{}'), det: false }; } catch (e) { return { side: true, view: 'list', det: false }; } })();
 if (narrow()) ui.side = false;
 ui.facets = ui.facets && typeof ui.facets === 'object' ? ui.facets : {};
+ui.sv = ui.sv && typeof ui.sv === 'object' ? ui.sv : {};   // Stores view: venue groups left open
 // The one cpt-ui writer: every ui key except det; on a phone the saved sidebar choice is kept (the drawer starts closed)
 function saveUi() {
   try {
@@ -2900,13 +2913,30 @@ function storesHtml() {
   const open = openStore();
   if (open) return storePage(open);
   const cnt = new Map(S.stores.map(s => [s.id, listingCount(s.id)]));   // once per store per render
-  const max = Math.max(1, ...cnt.values());
-  const group = (cls, title, list) => `<section class="sgroup ${cls}"><h2>${title}<small>${list.length} store${list.length === 1 ? '' : 's'} · ${list.reduce((t, s) => t + cnt.get(s.id), 0).toLocaleString('en-US')} ${cls === 'bench' ? 'prices' : 'listings'}</small></h2>
-    ${list.length ? [...list].sort((a, b) => cnt.get(b.id) - cnt.get(a.id)).map(s => `<div class="store">
-      <button type="button" class="sn sopen" data-act="openstore" data-id="${s.id}" title="See ${esc(s.name)}'s listings"><strong>${esc(s.name)}</strong><span class="muted">${esc([s.venue && s.venue !== s.name ? s.venue : '', s.currency || 'RM'].filter(Boolean).join(' · '))}${s.notes ? `<span class="snote"> · ${esc(s.notes)}</span>` : ''}</span></button>
+  // One row per store; a venue with 2+ stores (Shopee, Facebook ...) folds them under one row (2026-12-02, user).
+  // Bars compare rows at the same level: venues and lone stores in a group, shops inside their venue.
+  // Benchmarks: never folded (TCGplayer EN and JP are different markets), notes shown: they say what the price is (2026-12-02, user)
+  const row = (s, max) => `<div class="store">
+      <button type="button" class="sn sopen" data-act="openstore" data-id="${s.id}" title="See ${esc(s.name)}'s listings"><strong>${esc(s.name)}</strong><span class="muted">${esc([s.venue && s.venue !== s.name ? s.venue : '', s.currency || 'RM'].filter(Boolean).join(' · '))}${isBench(s) && s.notes ? ` · ${esc(s.notes)}` : ''}</span></button>
       <div class="sbar"><i style="width:${cnt.get(s.id) / max * 100}%"></i></div><span class="slc">${cnt.get(s.id).toLocaleString('en-US')}</span>
       <span class="slinks">${linkBits(s)}</span>
-      <span class="sacts"><button type="button" class="small" data-act="editstore" data-id="${s.id}">Edit</button><button type="button" class="small danger" data-act="delstore" data-id="${s.id}" aria-label="Delete ${esc(s.name)}">Delete</button></span></div>`).join('') : '<p class="muted">None yet.</p>'}</section>`;
+      <span class="sacts"><button type="button" class="small" data-act="editstore" data-id="${s.id}">Edit</button><button type="button" class="small danger" data-act="delstore" data-id="${s.id}" aria-label="Delete ${esc(s.name)}">Delete</button></span></div>`;
+  const group = (cls, title, list) => {
+    const byV = new Map();
+    list.forEach(s => { const k = s.venue ? s.venue.trim() : ''; byV.set(k, [...(byV.get(k) || []), s]); });
+    const items = [];   // { n, html: n => row } for each venue group or lone store
+    byV.forEach((ss, v) => {
+      ss.sort((a, b) => cnt.get(b.id) - cnt.get(a.id));
+      if (!v || ss.length < 2 || cls === 'bench') return ss.forEach(s => items.push({ n: cnt.get(s.id), html: m => row(s, m) }));
+      const n = ss.reduce((t, s) => t + cnt.get(s.id), 0), inner = Math.max(1, cnt.get(ss[0].id)), key = cls + '|' + v;
+      items.push({ n, html: m => `<details class="svenue" data-venue="${esc(key)}"${ui.sv[key] ? ' open' : ''}><summary class="svh"><span class="sn"><strong>${esc(v)}</strong><span class="muted">${ss.length} stores</span></span>
+        <div class="sbar"><i style="width:${n / m * 100}%"></i></div><span class="slc">${n.toLocaleString('en-US')}</span></summary>${ss.map(s => row(s, inner)).join('')}</details>` });
+    });
+    items.sort((a, b) => b.n - a.n);
+    const m = Math.max(1, ...items.map(i => i.n));
+    return `<section class="sgroup ${cls}"><h2>${title}<small>${list.length} store${list.length === 1 ? '' : 's'} · ${list.reduce((t, s) => t + cnt.get(s.id), 0).toLocaleString('en-US')} ${cls === 'bench' ? 'prices' : 'listings'}</small></h2>
+    ${items.length ? items.map(i => i.html(m)).join('') : '<p class="muted">None yet.</p>'}</section>`;
+  };
   const bench = S.stores.filter(isBench), shops = S.stores.filter(s => !isBench(s));
   return `<div class="stores2">${group('online', 'Online', shops.filter(s => s.type !== 'physical'))}${group('inperson', 'In person', shops.filter(s => s.type === 'physical'))}${bench.length ? group('bench', 'Benchmark prices <span class="muted">market prices, not listings</span>', bench) : ''}</div>`;
 }
@@ -3361,6 +3391,7 @@ function reopenMs(key, idx = 0, q = '', focusV = null) {
 document.addEventListener('toggle', e => {
   const d = e.target;
   if (d.matches && d.matches('details.facet')) { ui.facets[d.dataset.ms] = d.open; saveUi(); return; }
+  if (d.matches && d.matches('details.svenue')) { if (d.open) ui.sv[d.dataset.venue] = true; else delete ui.sv[d.dataset.venue]; saveUi(); return; }
   if (!d.matches || !d.matches('details.ms') || !d.open) return;
   document.querySelectorAll('details.ms:not(.facet)[open]').forEach(o => { if (o !== d) o.open = false; });
   const pop = d.querySelector('.ms-pop');
