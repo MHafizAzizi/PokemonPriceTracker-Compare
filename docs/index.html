@@ -1066,15 +1066,17 @@ const thumbSrc0 = x => (S.thumbs && S.thumbs[x.key]) || (SEED && SEED.thumbs && 
 // scans/ exists only on this PC (serve.bat / file:), never on the published site.
 let localScans = location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(location.hostname);
 // by scan key first; lang|set|number only when one card has it (unnumbered cards share it)
-const ownCatSrc = x => { if (!localScans || !catIdx) return ''; const r = (x.key && catIdx.byImg.get(x.key)) || catIdx.byCard.get(catKey(x)); return (r && r.img) || ''; };
+// Online, EN catalog cards load from TCGdex (catalog column "tcg", idea 19, 2026-12-03).
+const catPic = r => (localScans && r.img) || (r.remote ? r.remote + '/low.webp' : '');
+const ownCatSrc = x => { if (!catIdx) return ''; const r = (x.key && catIdx.byImg.get(x.key)) || catIdx.byCard.get(catKey(x)); return r ? catPic(r) : ''; };
 function twinScan(x) {
   const a = artOf(x);
   if (!a) return null;
   const me = catKey(x), rank = l => LANGS.findIndex(([c]) => c === l);
   for (const r of [...(catIdx.byArt.get(a) || [])].sort((p, q) => rank(p.lang) - rank(q.lang))) {
-    if (!r.img || catKey(r) === me) continue;
+    if (!(r.img || r.remote) || catKey(r) === me) continue;
     const k = stem(r.img);   // no thumbDir: docs/thumbs only holds keys used in collections
-    const src = (S.thumbs && S.thumbs[k]) || (SEED && SEED.thumbs && SEED.thumbs[k]) || remoteSrc({ key: k }, 'low') || (localScans ? r.img : '');
+    const src = (k && ((S.thumbs && S.thumbs[k]) || (SEED && SEED.thumbs && SEED.thumbs[k]) || remoteSrc({ key: k }, 'low'))) || catPic(r);
     if (src) return { src, lang: r.lang };
   }
   return null;
@@ -2114,19 +2116,19 @@ async function catalogIndex() {
     const [set, era, lang, dir] = c.sets[r[C.s]];
     return { set, era, lang, number: r[C.number], name: r[C.name], local: r[C.local], en: r[C.en], type: r[C.type],
       rarity: r[C.rarity], variant: r[C.variant], img: r[C.img] ? `scans/${String(dir).split('/').map(encodeURIComponent).join('/')}/${encodeURIComponent(r[C.img])}` : '', ik: illusKey(r[C.illus]), dex: r[C.dex] || [],
-      art: C.art === undefined ? '' : r[C.art] || '' };
+      art: C.art === undefined ? '' : r[C.art] || '', remote: C.tcg !== undefined && r[C.tcg] ? 'https://assets.tcgdex.net/en/' + r[C.tcg] : '' };
   });
   // artwork links (catalog column "art", 2026-11-05): card -> art key, art key -> one row per card (any finish)
   const byKey = new Map(), byArt = new Map(), byCard = new Map(), byImg = new Map();
   rows.forEach(r => {
     const k = catKey(r);
-    if (r.img) {
-      if (!byImg.has(stem(r.img))) byImg.set(stem(r.img), r);
-      const o = byCard.get(k);
-      if (o === undefined) byCard.set(k, r); else if (o && (o.art || o.img) !== (r.art || r.img)) byCard.set(k, null);   // ambiguous: two cards, no number
+    if (r.img || r.remote) {
+      if (r.img && !byImg.has(stem(r.img))) byImg.set(stem(r.img), r);
+      const id = q => q.art || q.img || q.remote, o = byCard.get(k);
+      if (o === undefined) byCard.set(k, r); else if (o && id(o) !== id(r)) byCard.set(k, null);   // ambiguous: two cards, no number
       // rows typed from listings carry "083", the catalog "083/080" (2026-11-15): index the short number too, unless taken
       const sk = String(r.number || '').includes('/') && catKey({ ...r, number: String(r.number).split('/')[0] });
-      if (sk && sk !== k) { const so = byCard.get(sk); if (so === undefined) byCard.set(sk, r); else if (so && (so.art || so.img) !== (r.art || r.img)) byCard.set(sk, null); }
+      if (sk && sk !== k) { const so = byCard.get(sk); if (so === undefined) byCard.set(sk, r); else if (so && id(so) !== id(r)) byCard.set(sk, null); }
     }
     if (!r.art) return;
     if (byKey.has(k)) { if (byKey.get(k) !== r.art) byKey.set(k, ''); return; }   // two artworks share the key: claim none

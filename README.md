@@ -56,6 +56,11 @@ Prices on these pages are snapshots from the date shown on each page, not live p
 
 ## Updates
 
+**3 December 2026**
+- **Card images**: a collection that you make from the catalog or with "Add a set" now shows card images at once.
+  English cards load their image from TCGdex. A Japanese, Chinese or Korean card shows the English card with the same
+  art, marked as another language. Cards with no English twin still need "Scan a folder".
+
 **1 December 2026**
 - **Sealed**: a **Set** column you can sort by. Tins, boxes and blisters that TCGplayer files under "Miscellaneous" now
   show their real set and their real era. If a product holds packs from many sets, its set is "No set". More
