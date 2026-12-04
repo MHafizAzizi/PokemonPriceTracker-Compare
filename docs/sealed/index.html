@@ -372,6 +372,25 @@ section { margin-bottom: 28px; }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){ --e1:#a993ff; --e2:#f0a845; --e3:#7fd39a; --e4:#6d9cff; --e5:#f07aa8; }}
 :root[data-theme="dark"]{ --e1:#a993ff; --e2:#f0a845; --e3:#7fd39a; --e4:#6d9cff; --e5:#f07aa8; }
 #eraS { margin-bottom: 28px; }
+.vt tr.vrow { cursor: pointer; } .vt tr.vrow:hover, .vt tr.vrow[aria-expanded="true"] { background: var(--fair-bg); }
+.vt td { vertical-align: top; } .vt .plan { display: block; font-weight: 600; } .vt .save { display: block; font-size: 12px; color: var(--best-text); }
+.vt .second { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; } .vt .second b.lo { color: var(--danger); } .vt .second b.hi { color: var(--best-text); }
+.vt tr.vdet > td { background: var(--bg); padding: 14px 16px; cursor: default; }
+.vgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; } .vgrid h3 { font-size: 13px; margin: 0 0 6px; }
+.vgrid table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+.vgrid th, .vgrid td { padding: 4px 10px; border-bottom: 1px solid var(--line); text-align: left; } .vgrid th { font-weight: 500; color: var(--muted); font-size: 12px; }
+.vgrid .r { text-align: right; font-variant-numeric: tabular-nums; } .vgrid tr.best td { background: var(--best-bg); font-weight: 600; }
+.vnote { margin: 0 0 10px; }
+@media (max-width: 700px) {   /* phone: each set is a card, the plan under its numbers */
+  .vt > thead { display: none; }
+  .vt tr.vrow { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); padding: 8px 0; }
+  .vt tr.vrow td { border: 0; padding: 2px 10px; }
+  .vt tr.vrow td:first-child, .vt tr.vrow td:last-child { grid-column: 1 / -1; }
+  .vt tr.vrow td.r { text-align: left; } .vt tr.vrow td.hs { display: none; }
+  .vt tr.vrow td[data-l]::before { content: attr(data-l); display: block; font: 11px var(--font); color: var(--muted); }
+  .vt tr.vrow td:last-child { margin-top: 6px; }
+  .vt tr.vdet, .vt tr.vdet > td { display: block; } .vgrid { grid-template-columns: 1fr; }
+}
 #eraS .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
 .eleg { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
 .eleg .chip { display: inline-flex; align-items: center; gap: 6px; background: none; color: var(--text); padding: 0; font-size: 13px; }
@@ -400,6 +419,7 @@ section { margin-bottom: 28px; }
   <button type="button" class="scrim" aria-label="Close filters" onclick="document.body.classList.remove('fopen')"></button>
   <main id="main">
     <header class="mhead"><div><h1>Sealed products</h1><p class="sub" id="sub"></p></div>
+      <div class="seg2" role="group" aria-label="View"><button type="button" data-view="products">Products</button><button type="button" data-view="singles">vs singles</button></div>
       <button type="button" id="fopen" class="fopen">Filters</button></header>
     <section id="eraS"><h2 class="h2">Price over time, by era<small>follows the filters</small></h2>
       <div class="panel"><div class="eleg" id="eraLegend"></div><div class="chart" id="eraChart"></div>
@@ -410,12 +430,18 @@ section { margin-bottom: 28px; }
       <div class="tw"><table class="dt lt"><thead id="tHead"></thead><tbody id="tBody"></tbody></table></div>
       <nav class="mpager" id="pgBot" aria-label="Product pages, bottom"></nav>
     </section>
+    <section id="vs" hidden>
+      <div class="tbar"><div class="seg2" role="group" aria-label="Goal"><button type="button" data-goal="master">Master set</button><button type="button" data-goal="one">One of each</button><button type="button" data-goal="hits">Hits only</button></div><span class="cnt" id="vCnt" aria-live="polite"></span></div>
+      <p class="note vnote">Best plan = how many booster boxes (or ETBs, for a set with no box) to open, then the rest as singles, with the lowest expected total for the goal. The range is what 8 of 10 openings would cost. Box value = expected value of the cards pulled from one box with odds. Hits = SIR, Mega Hyper Rare, gold, plus IR / UR at $15 or more (JP: SAR, SR, UR, MUR, plus AR at $15 or more). Click a set to see why.</p>
+      <div class="tw"><table class="dt vt"><thead id="vHead"></thead><tbody id="vBody"></tbody></table></div>
+    </section>
     <footer id="foot" class="foot"></footer>
   </main>
 </div>
 <button type="button" id="detScrim" aria-label="Close product" hidden></button>
 <div id="det" role="dialog" aria-modal="true" aria-labelledby="detH" hidden></div>
 <script src="sealed.js?v=9711bf492a"></script>
+<script src="singles_sets.js?v=73dc94eeca"></script>
 <script>
 // Sealed products page (2026-11-16, spec docs/superpowers/specs/2026-11-16-sealed-page-design.md): built for judging a local
 // shop price. Data: data/sealed.js from scripts/sealed_prices.py (weekly TCGplayer sold prices, last 52 weeks, USD).
@@ -442,7 +468,7 @@ const STALE_WEEKS = 12;
 const isStale = r => !!r.fairInfo && weeksAgo(r.fairInfo.last, D.date) > STALE_WEEKS;
 // 52-week change: last 4 sold weeks vs first 4, needs 8+ (the Tracker's old rule)
 const changeOf = h => (h.length >= 8 ? (mean(h.slice(-4).map(w => w[1])) / mean(h.slice(0, 4).map(w => w[1])) - 1) * 100 : null);
-let UI = { cur: 'rm', open: { type: true, lang: true } };
+let UI = { cur: 'rm', open: { type: true, lang: true }, view: 'products', goal: 'master' };
 try { UI = { ...UI, ...JSON.parse(localStorage.getItem('cpt-sealed-ui') || '{}') }; } catch (e) { /* fine */ }
 const saveUI = () => { try { localStorage.setItem('cpt-sealed-ui', JSON.stringify(UI)); } catch (e) { /* fine */ } };
 const money = usd => (usd == null ? '–' : UI.cur === 'usd' ? '$' + usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -529,6 +555,77 @@ function drawTable(all) {
       <td class="r num hs sm">${r.fairInfo && r.fairInfo.n > 1 ? money(r.fairInfo.lo) + ' – ' + money(r.fairInfo.hi) : ''}</td>
       <td class="r num ${r.change > 0 ? 'up' : r.change < 0 ? 'dn' : ''}">${pct(r.change)}</td><td class="r num">${n(r.sold)}</td></tr>`).join('')
     || '<tr><td colspan="9" class="muted">No products match. <button type="button" class="linkish" data-reset>Reset filters</button></td></tr>';
+}
+
+// ---------- vs singles (idea 10, 2026-12-04, plans/2026-12-04-sealed-vs-singles-design.md) ----------
+// Data: data/singles_sets.js from scripts/singles_by_set.py. Per set and goal it holds plan rows [n opened, expected
+// cost of the singles still missing, p10, p90]; here the sealed fair price is added and the cheapest n wins.
+const SG = typeof SINGLES !== 'undefined' ? SINGLES : { date: '', sets: {} };
+const PLAN_STALE = 8;   // weeks: an older box / ETB sale gives no plan (spec "Stale prices")
+const GOAL_LABEL = { master: 'master set', one: 'one of each', hits: 'hits only' };
+let vOpen = null;
+const RAR_SHORT = { 'Special Illustration Rare': 'SIR', 'Illustration Rare': 'IR', 'Mega Hyper Rare': 'MHR', 'Hyper Rare': 'Gold', 'Ultra Rare': 'UR',
+  'Secret Rare': 'Secret', 'Special Art Rare': 'SAR', 'Art Rare': 'AR', 'Super Rare': 'SR', 'Mega Ultra Rare': 'MUR' };
+function setRows() {   // one row per set with a booster box or plain ETB in the filters (Type facet ignored)
+  const by = new Map();
+  rows().filter(r => (r.type === 'Booster Box' || r.type === 'Elite Trainer Box') && match(r, 'type')).forEach(r => {
+    const key = r.lang + '|' + r.set, u = r.type === 'Booster Box' ? 'box' : 'etb';
+    const s = by.get(key) || { key, lang: r.lang, set: r.set, released: r.released, box: null, etb: null, msrp: null, hasBox: false };
+    if (u === 'box') { s.hasBox = true; if (r.msrp) s.msrp = r.msrp; }
+    if (r.fairInfo && (!s[u] || r.fairInfo.fair < s[u].fair)) s[u] = r.fairInfo;   // several plain ETBs: the cheapest
+    if (r.released < s.released) s.released = r.released;
+    by.set(key, s);
+  });
+  return [...by.values()].sort((a, b) => b.released.localeCompare(a.released) || a.set.localeCompare(b.set));
+}
+const bestPlan = (pr, unit) => pr.map(([k, rest, lo, hi]) => ({ n: k, total: k * unit + rest, lo: k * unit + lo, hi: k * unit + hi }))
+  .reduce((a, b) => (b.total < a.total ? b : a));
+function vsOf(s) {   // everything a row and its detail need
+  const g = SG.sets[s.key], u = s.box ? 'box' : s.etb ? 'etb' : null, f = u && s[u];
+  const box = u === 'box', stale = !!f && weeksAgo(f.last, D.date) > PLAN_STALE;
+  const pr = g && g.plan && g.plan[UI.goal] && g.plan[UI.goal][u];
+  const ev = g && g.ev && g.packs && g.packs[u] ? g.ev.reduce((t, e) => t + e[3], 0) * g.packs[u] : null;
+  return { g, u, f, box, stale, pr, ev, best: pr && f && !stale ? bestPlan(pr, f.fair) : null,
+    one: box ? 'booster box' : 'ETB', many: box ? 'booster boxes' : 'ETBs' };
+}
+function vsVerdict(s, v) {
+  if (!v.g) return '<span class="muted">No singles prices for this set yet</span>';
+  if (!v.f) return '<span class="muted">No recent sales of a booster box or ETB</span>';
+  if (v.stale) return `<span class="muted">${v.box ? 'Box' : 'ETB'} price last sold ${esc(v.f.last)}, too old for a plan</span>`;
+  const hitsN = `All hits as singles = <b>${(v.g.hits / v.f.fair).toFixed(1)} ${v.box ? 'boxes' : 'ETBs'}</b>`;
+  if (!v.best) return `<span class="plan">No plan</span><span class="second">${s.lang === 'JP' ? 'No pull rates for JP sets yet' : 'No pull rates that fit this set’s cards yet'}. ${hitsN}</span>`;
+  const b = v.best, all = v.pr[0][1];
+  const line = b.n === 0 ? 'Buy everything as singles' : `Open ${b.n} ${b.n > 1 ? v.many : v.one}, then buy the rest as singles`;
+  const save = b.n === 0 ? `Opening even one ${v.one} costs more on average` : `About ${money(b.total)} (${money(b.lo)} to ${money(b.hi)}), saves about ${money(all - b.total)}`;
+  const p = v.ev != null ? Math.round(v.ev / v.f.fair * 100) : null;
+  return `<span class="plan">${line}</span><span class="save">${save}</span>${p != null ? `<span class="second">${v.box ? 'A box' : 'An ETB'} returns <b class="${p >= 100 ? 'hi' : 'lo'}">${p}%</b> of its price in hits</span>` : ''}`;
+}
+const priceCell = (f, cls, l) => `<td class="r num ${cls}" data-l="${l}">${f ? `${money(f.fair)}<div class="sm muted">week of ${esc(f.last)}</div>` : '<span class="sm muted">–</span>'}</td>`;
+function vsDetail(s, v) {
+  const g = v.g; if (!g) return '';
+  const cost = v.best ? `<div><h3>Expected cost by number of ${v.box ? 'boxes' : 'ETBs'} opened (${GOAL_LABEL[UI.goal]})</h3><table><thead><tr><th>Open</th><th class="r">Sealed</th><th class="r">Singles still to buy</th><th class="r">Expected total</th></tr></thead><tbody>
+    ${v.pr.slice(0, 5).map(([k, rest]) => `<tr${k === v.best.n ? ' class="best"' : ''}><td>${k}</td><td class="r">${money(k * v.f.fair)}</td><td class="r">${money(rest)}</td><td class="r">${money(k * v.f.fair + rest)}</td></tr>`).join('')}</tbody></table></div>` : '';
+  const top = g.top.length ? `<div><h3>Most expensive hits</h3><table><thead><tr><th>Card</th><th>Rarity</th><th class="r">Price</th></tr></thead><tbody>
+    ${g.top.map(([nm, no, rar, p]) => `<tr><td>${esc(nm.replace(/ - [^-]+$/, ''))} <span class="sm muted">${esc(no)}</span></td><td class="sm">${esc(RAR_SHORT[rar] || rar)}</td><td class="r">${money(p)}</td></tr>`).join('')}</tbody></table></div>` : '';
+  const ev = g.ev ? `<div><h3>Box value per pack, by rarity</h3><table><thead><tr><th>Rarity</th><th class="r">Odds</th><th class="r">Avg price</th><th class="r">Per pack</th></tr></thead><tbody>
+    ${g.ev.map(([rar, oneIn, avg, per]) => `<tr><td>${esc(rar)}</td><td class="r">1 in ${n(oneIn)}</td><td class="r">${money(avg)}</td><td class="r">${fmtCur(toCur(per))}</td></tr>`).join('')}</tbody></table>
+    ${v.u && g.packs[v.u] ? `<p class="note">${g.packs[v.u]} packs ${v.box ? 'a box' : 'an ETB'}. Avg price = the cheapest finish of each card.</p>` : ''}</div>`
+    : `<div><p class="note">${s.lang === 'JP' ? 'No pull rates for JP sets yet' : 'No pull rates that fit this set’s cards yet'}, so no box value and no plan.</p></div>`;
+  return `<tr class="vdet"><td colspan="7"><div class="vgrid">${cost}${top}${ev}</div></td></tr>`;
+}
+function drawVs() {
+  const all = setRows();
+  $('vCnt').innerHTML = `<b>${n(all.length)}</b> sets`;
+  document.querySelectorAll('[data-goal]').forEach(b => b.setAttribute('aria-pressed', b.dataset.goal === UI.goal));
+  $('vHead').innerHTML = `<tr><th>Set</th><th class="r">Booster box</th><th class="r">ETB</th><th class="r hs">Box MSRP</th><th class="r">All singles (${GOAL_LABEL[UI.goal]})</th><th class="r">Box value</th><th>Best plan</th></tr>`;
+  $('vBody').innerHTML = all.map(s => {
+    const v = vsOf(s), g = v.g, open = vOpen === s.key;
+    return `<tr class="vrow" data-set="${esc(s.key)}" tabindex="0" aria-expanded="${open}"><td><span class="cn">${esc(s.set)}</span><div class="sm muted">${esc(s.lang)} · ${esc(s.released)}</div></td>
+      ${priceCell(s.box, '', 'Booster box')}${priceCell(s.etb, '', 'ETB')}<td class="r num hs">${s.msrp ? money(s.msrp) : '<span class="sm muted">–</span>'}</td>
+      <td class="r num" data-l="All singles">${g ? money(g[UI.goal]) : '<span class="sm muted">–</span>'}</td>
+      <td class="r num" data-l="Box value">${v.ev != null ? `${money(v.ev)}<div class="sm muted">per ${v.box ? 'box' : 'ETB'}</div>` : `<span class="sm muted">${s.lang === 'JP' ? 'no odds (JP)' : '–'}</span>`}</td>
+      <td>${vsVerdict(s, v)}</td></tr>${open ? vsDetail(s, v) : ''}`;
+  }).join('') || '<tr><td colspan="7" class="muted">No sets match. <button type="button" class="linkish" data-reset>Reset filters</button></td></tr>';
 }
 
 // ---------- line chart (product drawer + era chart) ----------
@@ -666,6 +763,10 @@ function render() {
   if ($('q').value.trim().toLowerCase() !== F.q) $('q').value = F.q;
   const sold = rows().filter(r => r.h.length).length;
   $('sub').textContent = `Fair price = median of the last 4 sold weeks on TCGplayer (newest week when they rise or fall every week). ${n(rows().length)} products, ${n(sold)} with recent sales.`;
+  const vs = UI.view === 'singles';
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === UI.view));
+  $('vs').hidden = !vs; $('all').hidden = $('eraS').hidden = vs;
+  if (vs) { drawVs(); return; }
   drawTable(all);
   drawEra(all);
 }
@@ -698,6 +799,8 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('.facet')) { UI.open[e.target.dataset.k] = e.target.open; saveUI(); } }, true);
 document.addEventListener('click', e => {
+  const vr = e.target.closest('#vBody tr.vrow');
+  if (vr && !e.target.closest('a, button')) { vOpen = vOpen === vr.dataset.set ? null : vr.dataset.set; render(); return; }
   const tr = e.target.closest('#tBody tr[data-id]');
   if (tr && !e.target.closest('a, button')) { openDet(tr.dataset.id); return; }
   const b = e.target.closest('button');
@@ -705,6 +808,8 @@ document.addEventListener('click', e => {
   if (b.id === 'detClose' || b.id === 'detScrim') { closeDet(); return; }
   if (b.dataset.clear) { F[b.dataset.clear] = []; redraw(); }
   else if (b.hasAttribute('data-reset')) { FK.forEach(k => { F[k] = []; }); F.q = ''; redraw(); }
+  else if (b.dataset.view) { UI.view = b.dataset.view; saveUI(); render(); }
+  else if (b.dataset.goal) { UI.goal = b.dataset.goal; saveUI(); render(); }
   else if (b.dataset.cur) { UI.cur = b.dataset.cur; saveUI(); render(); if (detId) openDet(detId); }   // a typed price was in the other currency: start empty
   else if (b.dataset.sort) { const k = b.dataset.sort; if (F.sort === k) F.dir = F.dir === 'asc' ? 'desc' : 'asc'; else { F.sort = k; F.dir = 'asc'; } redraw(); }
   else if (b.dataset.page) { page += Number(b.dataset.page); render(); }
@@ -714,6 +819,7 @@ addEventListener('resize', () => { clearTimeout(drawEra.t); drawEra.t = setTimeo
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && detId) closeDet();
   else if (e.key === 'Enter' && e.target.matches('#tBody tr[data-id]')) openDet(e.target.dataset.id);
+  else if (e.key === 'Enter' && e.target.matches('#vBody tr.vrow')) e.target.click();
 });
 render();
 </script>
