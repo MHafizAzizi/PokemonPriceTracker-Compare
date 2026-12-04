@@ -1067,7 +1067,12 @@ const thumbSrc0 = x => (S.thumbs && S.thumbs[x.key]) || (SEED && SEED.thumbs && 
 let localScans = location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(location.hostname);
 // by scan key first; lang|set|number only when one card has it (unnumbered cards share it)
 // Online, EN catalog cards load from TCGdex (catalog column "tcg", idea 19, 2026-12-03).
-const catPic = r => (localScans && r.img) || (r.remote ? r.remote + '/low.webp' : '');
+// Online, your own R2 scans come first (2026-12-04): the ppt-scans Worker serves the private bucket behind Cloudflare
+// Access. They switch on only after a probe image loads, i.e. you are signed in there; else TCGdex as before.
+const SCANS_ORIGIN = 'https://ppt-scans.mhafizazizi96.workers.dev';
+let r2Scans = false;
+if (!localScans) { const p = new Image(); p.onload = () => { r2Scans = true; if (typeof render === 'function') render(); }; p.src = SCANS_ORIGIN + '/scans/EN/01%20Base/Base%20Set/base1-1.jpg'; }
+const catPic = r => (localScans && r.img) || (r2Scans && r.img ? SCANS_ORIGIN + '/' + r.img : '') || (r.remote ? r.remote + '/low.webp' : '');
 const ownCatSrc = x => { if (!catIdx) return ''; const r = (x.key && catIdx.byImg.get(x.key)) || catIdx.byCard.get(catKey(x)); return r ? catPic(r) : ''; };
 function twinScan(x) {
   const a = artOf(x);
