@@ -852,8 +852,21 @@ function load() {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s && Array.isArray(s.collections)) return tidy(s);
   } catch (e) { /* fall through to seed */ }
-  return SEED ? JSON.parse(JSON.stringify({ ...SEED, thumbs: {}, fulls: {} }))
+  return SEED ? addBuiltIns(JSON.parse(JSON.stringify({ ...SEED, thumbs: {}, fulls: {} })))
     : { collections: [], stores: [], cards: [], prices: {}, thumbs: {}, active: null, theme: null };
+}
+// Idea 0 (2026-12-04): a built-in tab (SEED.collections) the saved data has never seen is added with its cards;
+// s.builtinSeen remembers every built-in id seen, so a tab the user deleted does not come back. Kept in backups.
+function addBuiltIns(s) {
+  if (!SEED || !SEED.collections) return s;
+  const seen = new Set(s.builtinSeen || []), have = new Set(s.collections.map(c => c.id));
+  SEED.collections.forEach(c => {
+    if (seen.has(c.id) || have.has(c.id)) return;
+    s.collections.push(JSON.parse(JSON.stringify(c)));
+    s.cards.push(...JSON.parse(JSON.stringify(SEED.cards.filter(x => x.cid === c.id))));
+  });
+  s.builtinSeen = [...new Set([...seen, ...SEED.collections.map(c => c.id)])];
+  return s;
 }
 // A JP / CN set name in English ("Name (CODE)"), from SEED.setEn (data/set_names_en.json); else unchanged.
 function enSet(c) {
@@ -880,7 +893,7 @@ function tidy(s) {
   s.cards.forEach(c => { if (setEra[c.set] && c.era !== setEra[c.set]) c.era = setEra[c.set]; });
   // Built-in scans are served from the page itself; drop any copies saved by earlier versions.
   if (SEED && SEED.thumbs) Object.keys(s.thumbs).forEach(k => { if (s.thumbs[k] === SEED.thumbs[k]) delete s.thumbs[k]; });
-  return s;
+  return addBuiltIns(s);
 }
 let S = load();
 // savedAt of the copy read at startup (an early save must not make it look newer). No savedAt = written by an older
@@ -958,6 +971,14 @@ idb('readonly', st => st.get('thumbs')).then(t => {
 // Snapshots: copies of the data (scans left out) in IndexedDB, once a day and before Import JSON, Delete collection
 // and Restore; the newest SNAP_KEEP stay. They live in the same browser, so Backup JSON is still the real backup.
 const SNAP_KEEP = 10;
+// A snapshot comes from this browser, so the tabs it has seen (builtinSeen) are kept: a tab deleted since stays deleted.
+function restoreSnap(json) {
+  const t = S.thumbs, s = JSON.parse(json);
+  s.builtinSeen = [...new Set([...(s.builtinSeen || []), ...(S.builtinSeen || [])])];
+  S = addBuiltIns(s);
+  S.thumbs = t;
+  save(); render();
+}
 function snapshot(note) {
   const { thumbs, ...rest } = S;
   const snap = { at: `${today()} ${new Date().toTimeString().slice(0, 5)}`, day: today(), note, rows: S.cards.length,
@@ -983,10 +1004,7 @@ function restoreDialog() {
       const x = list.find(k => String(k.id) === b.dataset.snap);
       askConfirm(`Replace the current data with the snapshot from ${x.at}? The current data is kept as a snapshot first.`, () => {
         snapshot('Before restore');
-        const t = S.thumbs;
-        S = JSON.parse(x.data);
-        S.thumbs = t;
-        save(); render();
+        restoreSnap(x.data);
       });
     });
     if (d.open) d.close();
@@ -1658,14 +1676,21 @@ function exportXlsx() {
 
   const cols = new Map();
   cards.forEach(x => listingsOf(x.id).forEach(l => { if (!cols.has(l.key)) cols.set(l.key, l); }));
-  const usedCols = [...cols.values()];
-  const matrix = [['Card', 'Language', 'Variant', 'Set', 'Number'].concat(usedCols.map(l => `${listLabel(l.st, l.seller)} (${l.st.currency || 'RM'})`)).concat(['Cheapest'])];
+  // idea 15.2 (2026-12-04): benchmarks (isBench) are not shops: they sit after Cheapest, in RM and in their own currency
+  const usedCols = [...cols.values()].filter(l => !isBench(l.st)), benchCols = [...cols.values()].filter(l => isBench(l.st));
+  const cur = l => l.st.currency || 'RM', bLabel = l => `${listLabel(l.st, l.seller)} benchmark`;
+  const matrix = [['Card', 'Language', 'Variant', 'Set', 'Number'].concat(usedCols.map(l => `${listLabel(l.st, l.seller)} (${cur(l)})`)).concat(['Cheapest'])
+    .concat(benchCols.flatMap(l => cur(l) === 'RM' ? [`${bLabel(l)} (RM)`] : [`${bLabel(l)} (RM)`, `${bLabel(l)} (${cur(l)})`]))];
   cards.forEach(x => {
     const best = bestStores(x.id);
     const cheapest = listingsOf(x.id).filter(l => best.has(l.key)).map(l => listLabel(l.st, l.seller)).join(', ');
     matrix.push([x.name, x.lang || 'EN', VARIANT_LABEL[x.variant] || '', x.set || '', x.number || '']
       .concat(usedCols.map(c => { const p = priceOf(x.id, c.key); return hasPrice(p) ? Number(p.price) : ''; }))
-      .concat([cheapest]));
+      .concat([cheapest])
+      .concat(benchCols.flatMap(l => {
+        const p = priceOf(x.id, l.key), rmv = hasPrice(p) ? roundFor('RM', inRM(Number(p.price), cur(l))) : '';
+        return cur(l) === 'RM' ? [rmv] : [rmv, hasPrice(p) ? Number(p.price) : ''];
+      })));
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(matrix), 'Compare');
 
@@ -2572,6 +2597,7 @@ function importJson(file) {
       if (!Array.isArray(s.collections) || !Array.isArray(s.stores) || !Array.isArray(s.cards) || typeof s.prices !== 'object') throw new Error('shape');
       askConfirm('Replace all current data with this backup?', () => {
         snapshot('Before Import JSON');
+        addBuiltIns(s);
         S = s; S.active = S.collections[0] ? S.collections[0].id : null;
         S.lastBackup = today(); S.edits = 0;
         save(); render();
@@ -2707,8 +2733,24 @@ const openStore = () => S.stores.find(s => s.id === openStoreId);
 // The store page starts unfiltered; leaving it gives the Cards view its own filters back
 function setStore(id) {
   if (id && !openStoreId) { cardsF = JSON.parse(JSON.stringify(F)); resetFilters(); }
-  if (!id && openStoreId && cardsF) { Object.assign(F, cardsF); cardsF = null; }
+  if (!id && openStoreId) { if (cardsF) Object.assign(F, cardsF); else resetFilters(); cardsF = null; }   // no saved Cards filters (reload, collection switch): start clean
   openStoreId = id; storeCol = ''; storeSort = { k: 'price', d: 1, def: true };
+}
+// Idea 15.1 (2026-12-04): a reload reopens the store page (collection pick, sort) and the page number of the list or
+// store page. render() calls keepView() at each exit; sig = the shown pager's sig ('' = leave ui.page alone).
+function keepView(sig) {
+  if (openStoreId) ui.store = { id: openStoreId, col: storeCol, sort: storeSort }; else delete ui.store;
+  if (sig) ui.page = { sig, n: lPage };
+  saveUi();
+}
+const savedPage = sig => (ui.page && ui.page.sig === sig ? ui.page.n : 0);
+if (ui.store) {
+  const k = ui.store;
+  if (S.stores.some(st => st.id === k.id)) {
+    setStore(k.id);
+    storeCol = S.collections.some(c => c.id === k.col) ? k.col : '';
+    if (k.sort && k.sort.k) storeSort = k.sort;
+  } else delete ui.store;
 }
 function layout() {
   const sh = $('#shell');
@@ -2980,7 +3022,7 @@ function storePage(st) {
   const colSel = `<label class="scol">Collection <select data-scol aria-label="Collection"><option value="">All collections</option>${S.collections.filter(c => per.has(c.id)).map(c => `<option value="${esc(c.id)}"${c.id === storeCol ? ' selected' : ''}>${esc(c.name)} (${per.get(c.id).toLocaleString('en-US')})</option>`).join('')}</select></label>`;
   // pages: the Cards pager (lPage, rows a page); back to page 1 when the store, collection, filters or sort change
   const n = rows.length, size = ui.per || 50, sig = [st.id, storeCol, JSON.stringify(F), storeSort.k, d].join('|');
-  if (sig !== sSig) { sSig = sig; lPage = 0; }
+  if (sig !== sSig) { sSig = sig; lPage = savedPage(sig); }
   const pages = size === 'all' ? 1 : Math.max(1, Math.ceil(n / size));
   lPage = Math.max(0, Math.min(lPage, pages - 1));
   const from = size === 'all' ? 0 : lPage * size, page = size === 'all' ? rows : rows.slice(from, from + size);
@@ -3092,7 +3134,7 @@ function render() {
   if (!(ui.view === 'stores' && openStore() && S.cards.some(x => x.id === selId)) && !cards.some(x => x.id === selId)) selId = cards.length ? cards[0].id : null;
   $('#sideIn').innerHTML = sideHtml(c, all);
   if (trip.on) { app.innerHTML = headHtml(c, 'list') + searchRow() + tripView(c, all, cards); renderDet(); return; }
-  if (ui.view === 'stores') { if (openStore()) $('#sideIn').innerHTML = sideHtml(c, storeCards(openStoreId)); app.innerHTML = headHtml(c, 'stores') + storesHtml(); renderDet(); return; }
+  if (ui.view === 'stores') { if (openStore()) $('#sideIn').innerHTML = sideHtml(c, storeCards(openStoreId)); app.innerHTML = headHtml(c, 'stores') + storesHtml(); renderDet(); keepView(openStore() ? sSig : ''); return; }
 
   // chips of one card's listings, cheapest first (no price last); shown when its Shops cell is opened
   const chipsFor = x => {
@@ -3107,7 +3149,7 @@ function render() {
   };
 
   const per = ui.per || 50, sig = c.id + JSON.stringify(F);
-  if (sig !== lSig) { lSig = sig; lPage = 0; }
+  if (sig !== lSig) { lSig = sig; lPage = savedPage(sig); }
   const lPages = per === 'all' ? 1 : Math.max(1, Math.ceil(cards.length / per));
   lPage = Math.max(0, Math.min(lPage, lPages - 1));
   const lFrom = per === 'all' ? 0 : lPage * per, pageCards = per === 'all' ? cards : cards.slice(lFrom, lFrom + per);
@@ -3117,7 +3159,8 @@ function render() {
     const { src, lang, code, logo, num } = cardBits(x);
     const fin = x.variant && x.variant !== 'normal' ? VARIANT_LABEL[x.variant] || x.variant : '';
     const best = x.owned ? new Set() : bestStores(x.id), cheap = shopsOf(x.id).find(l => best.has(l.key) && hasPrice(l.p)), bl = benchLine(x);
-    const n = shopsOf(x.id).length, open = openRows.has(x.id), who = `${esc(x.name)} ${esc(code)} ${esc(num)}`;
+    // nb: idea 15.3 (2026-12-04), a benchmark-only card opens its chips too
+    const n = shopsOf(x.id).length, nb = benchOf(x.id).length, open = openRows.has(x.id), who = `${esc(x.name)} ${esc(code)} ${esc(num)}`;
     const thumb = src ? `<span class="thumb"><img src="${esc(src)}" alt="" width="26" height="36" loading="lazy" onerror="this.parentNode.textContent='no scan'"></span>` : '<span class="thumb">no scan</span>';
     return `<tr data-row="${x.id}" aria-selected="${x.id === selId}"${x.owned ? ' class="owned"' : ''}>
       <td class="found">${lsel ? `<label><input type="checkbox" data-pick="${x.id}"${picked.has(x.id) ? ' checked' : ''} aria-label="Select ${who}" title="Select"></label>` : `<label><input type="checkbox" data-found="${x.id}"${x.found ? ' checked' : ''} aria-label="Found: ${who}" title="Found / available"></label>`}</td>
@@ -3129,7 +3172,7 @@ function render() {
       <td class="crar">${x.rarity ? `<span class="pill p-rar r-${rarLetters(x.rarity)}" title="${esc(x.rarity)}">${esc(rarLetters(x.rarity))}</span>` : ''}</td>
       <td class="cfin">${finPill(x.variant)}</td>
       <td class="num ccheap">${cheap ? `<b title="${esc((cheap.seller || cheap.st.name) + (cheap.seller ? ' · ' + shopLabel(cheap.st) : ''))}">${esc(fmt(cheap.st, cheap.p))}</b>` : '<span class="muted">—</span>'}${bl ? `<span class="bench" title="Benchmark (not a listing): ${esc(benchOf(x.id).map(l => fmt(l.st, l.p)).join(', '))}">${bl}</span>` : ''}</td>
-      <td class="num cshops">${n ? `<button type="button" class="linkish" data-act="shops" data-id="${x.id}" aria-expanded="${open}" aria-label="${n} shop${n === 1 ? '' : 's'} for ${who}">${n} ${open ? '▴' : '▾'}</button>` : `<button type="button" class="linkish" data-act="addprice" data-card="${x.id}" aria-label="Add a shop for ${who}">+</button>`}</td>
+      <td class="num cshops">${n || nb ? `<button type="button" class="linkish" data-act="shops" data-id="${x.id}" aria-expanded="${open}" aria-label="${n ? `${n} shop${n === 1 ? '' : 's'}` : `No shops, ${nb} benchmark${nb === 1 ? '' : 's'}`} for ${who}">${n} ${open ? '▴' : '▾'}</button>` : `<button type="button" class="linkish" data-act="addprice" data-card="${x.id}" aria-label="Add a shop for ${who}">+</button>`}</td>
       <td class="acts"><button type="button" class="icon-btn" data-act="editcard" data-id="${x.id}" aria-label="Edit: ${who}" title="Edit card"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button type="button" class="icon-btn own${x.owned ? ' on' : ''}" data-act="own" data-id="${x.id}" aria-pressed="${!!x.owned}" aria-label="Owned: ${who}" title="${x.owned ? 'Owned. Click to undo' : 'I have this card: mark it owned (the row and its prices stay)'}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg></button></td></tr>
       ${open ? `<tr class="exp"><td class="gap"></td><td colspan="9">${chipsFor(x)}</td></tr>` : ''}`;
   }).join('');
@@ -3176,6 +3219,7 @@ function render() {
   `;
   const lb = $('.listbar'); if (lb) document.documentElement.style.setProperty('--listbar-h', lb.offsetHeight + 'px');
   renderDet();
+  keepView(ui.view === 'binder' ? '' : lSig);
 }
 
 // ---------- events ----------
