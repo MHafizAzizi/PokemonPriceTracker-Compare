@@ -557,6 +557,28 @@ button:active:not(:disabled), .btn:active, a.pill-link:active { transform: trans
   .pk-ph .ph-set > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }   /* long CN / promo set names */
   .pk-ph .ph-set small { display: block; font-size: .86em; font-weight: 600; color: var(--muted); }
   .pk-ph .ph-fin { padding: 1px 8%; border-radius: 9px; background: var(--thumb); font-weight: 600; font-size: .64em; }
+  /* Finish overlays (2026-12-05, mock design-demos/finish-foil-mock.html): one foil pattern per non-normal finish over the
+     pocket scan, so finishes tell apart at a glance. Screen only. --fx = strength (user: 40-50%). */
+  .foil { --fx: .45; position: relative; display: block; overflow: hidden; border-radius: 4px; margin-bottom: 4px; }
+  .pocket .foil > img { margin-bottom: 0; }
+  .pk-ph .ph-top > .foil { flex: 0 1 auto; min-width: 0; height: 100%; margin: 0; }
+  .pocket .pk-ph .foil > .ph-img { flex: none; width: auto; max-width: 100%; height: 100%; object-fit: fill; }
+  .foil[data-v]::before, .foil[data-v]::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--fx); }
+  /* multiply: it tints white card areas too (color-dodge / overlay do nothing over white) */
+  .foil[data-v]::before { mix-blend-mode: multiply;
+    background: repeating-linear-gradient(115deg, rgb(255 140 205 / .5) 0, rgb(255 230 120 / .5) 9%, rgb(130 245 210 / .5) 18%, rgb(140 180 255 / .5) 27%, rgb(215 150 255 / .5) 36%, rgb(255 140 205 / .5) 45%),
+      repeating-linear-gradient(25deg, rgb(255 255 255 / 0) 0 3px, rgb(120 120 160 / .12) 3px 4px); }
+  .foil[data-v="holo"]::before { background: linear-gradient(90deg, rgb(255 140 205 / .55), rgb(255 230 120 / .55) 25%, rgb(130 245 210 / .55) 50%, rgb(140 180 255 / .55) 75%, rgb(215 150 255 / .55)); }
+  .foil[data-v="reverse2"]::after { mix-blend-mode: screen;
+    background: radial-gradient(circle, rgb(255 255 255 / .9) 0 1px, transparent 1.6px) 0 0 / 11px 13px, radial-gradient(circle, rgb(255 240 200 / .7) 0 .8px, transparent 1.4px) 5px 6px / 17px 15px; }
+  .foil[data-v="pokeball"]::after, .foil[data-v="masterball"]::after { mix-blend-mode: multiply; background-size: 16px 16px; opacity: calc(var(--fx) * .7); }
+  .foil[data-v="pokeball"]::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='7' cy='7' r='4.6' fill='none' stroke='%23e8323c' stroke-width='1.1'/%3E%3Cpath d='M2.4 7h9.2' stroke='%23e8323c' stroke-width='1.1'/%3E%3Ccircle cx='7' cy='7' r='1.3' fill='%23fff' stroke='%23e8323c' stroke-width='.8'/%3E%3C/svg%3E"); }
+  .foil[data-v="masterball"]::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='7' cy='7' r='4.6' fill='none' stroke='%238a3fd1' stroke-width='1.1'/%3E%3Cpath d='M2.4 7h9.2' stroke='%238a3fd1' stroke-width='1.1'/%3E%3Cpath d='M4.6 5.6l.6-2 1.8 1.6 1.8-1.6.6 2' fill='none' stroke='%23e0409a' stroke-width='.8'/%3E%3Ccircle cx='7' cy='7' r='1.3' fill='%23fff' stroke='%238a3fd1' stroke-width='.8'/%3E%3C/svg%3E"); }
+  /* 1st Edition: no foil, a stamp left of centre like the printed one (a stamp, so full strength) */
+  .foil[data-v="first"]::before { background: none; }
+  .foil[data-v="first"]::after { opacity: 1; inset: auto; left: 6%; top: 52%; width: 15%; aspect-ratio: 1; border-radius: 50%; background: #111; box-shadow: 0 0 0 1px #fff; }
+  .foil .st { position: absolute; left: 6%; top: 52%; z-index: 1; width: 15%; aspect-ratio: 1; display: grid; place-items: center; color: #fff; font: 800 7px/1 var(--font); pointer-events: none; }
+  @media print { .foil::before, .foil::after, .foil .st { display: none !important; } }
   .pk-ph .ph-rel { font-size: .55em; color: var(--muted); }
   /* "Both" view: the scan sits inside the placeholder tile, in colour, and takes the room left by the text */
   .pk-ph.has-img { font-size: 7cqw; justify-content: flex-start; gap: 3%; padding: 4%; }
@@ -3281,11 +3303,13 @@ function logoOf(x) {
   const c = lang === 'KR' && code(x.set);
   return (c && logoOf.by.JP[c.toLowerCase()]) || [].concat(x.ref || []).map(t => logoOf.by.EN[String(t).split('|')[1]]).find(Boolean) || '';
 }
+const FOILS = new Set(['holo', 'reverse', 'reverse2', 'pokeball', 'masterball', 'first']);
+const foil = (x, img) => `<span class="foil"${FOILS.has(x.variant) ? ` data-v="${x.variant}"` : ''}>${img}${x.variant === 'first' ? '<span class="st">1st</span>' : ''}</span>`;   // finish overlay (2026-12-05)
 function placeholderHtml(x, src) {   // src: the scan to show inside the tile ("Both" view)
   const logo = logoOf(x), d = setDateOf(x.set);
   const rel = /^\d{4}-\d\d-\d\d$/.test(d) ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : d;
   const num = x.number ? `<span class="ph-num">${esc(x.number)}</span>` : '', fin = `<span class="ph-fin">${esc(VARIANT_LABEL[x.variant] || 'Normal')}</span>`;
-  if (src) return `<span class="pk-ph has-img"><span class="ph-top"><img class="ph-img" src="${esc(src)}" alt="" loading="lazy"><span class="ph-side">${num}${fin}</span></span>
+  if (src) return `<span class="pk-ph has-img"><span class="ph-top">${foil(x, `<img class="ph-img" src="${esc(src)}" alt="" loading="lazy">`)}<span class="ph-side">${num}${fin}</span></span>
     <span class="ph-set">${logo ? `<img src="${esc(logo)}" alt="" loading="lazy">` : ''}</span></span>`;   // "Both": name + set name sit under the pocket already
   return `<span class="pk-ph"><span class="ph-bar"></span>${num}<span class="ph-name">${esc(x.name)}</span>
     <span class="ph-set">${logo ? `<img src="${esc(logo)}" alt="" loading="lazy">` : ''}<span><small>Set</small>${esc(x.set || '')}</span></span>
@@ -3322,7 +3346,7 @@ function binderHtml(cards) {
     if (!x) return '<span class="pocket blank" aria-hidden="true"><i></i></span>';   // saved layout: an emptied pocket
     const src = thumbSrc(x);   // no price in the pocket (2026-11-17, user): the tile fills it; prices are in the panel
     return `<div class="pwrap${picked.has(x.id) ? ' picked' : ''}${x.nob ? ' off' : ''}"><input type="checkbox" class="pk-pick" data-pick="${x.id}"${picked.has(x.id) ? ' checked' : ''} aria-label="Select ${esc(x.name)} ${esc(x.set || '')} ${esc(x.number || '')}"><button type="button" class="pocket${x.owned ? ' got' : ''}" data-act="sel" data-id="${x.id}"${x.id === selId ? ' aria-current="true"' : ''} aria-label="${esc(x.name)} ${esc(x.set || '')} ${esc(x.number || '')}${x.owned ? ', owned' : ''}">
-      ${!x.owned ? placeholderHtml(x, src) : src ? `<img src="${esc(src)}" alt="" width="126" height="176" loading="lazy">` : '<span class="pk-no">no scan</span>'}
+      ${!x.owned ? placeholderHtml(x, src) : src ? foil(x, `<img src="${esc(src)}" alt="" width="126" height="176" loading="lazy">`) : '<span class="pk-no">no scan</span>'}
       <span class="pk-t">${esc(x.name)}</span><span class="pk-m" title="${esc(x.set || '')}">${esc(setCodeOf(x))}${x.number ? ' · ' + esc(x.number) : ''}</span>
       <span class="pk-b"><span>${badge(x)}</span></span></button></div>`;
   };
