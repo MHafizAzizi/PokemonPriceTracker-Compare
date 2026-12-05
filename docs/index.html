@@ -1157,6 +1157,11 @@ const shopsOf = cardId => listingsOf(cardId).filter(l => !isBench(l.st));
 const benchOf = cardId => listingsOf(cardId).filter(l => isBench(l.st) && hasPrice(l.p));
 // shown in RM at the Rates (user, 2026-11-19); the stored price stays USD, in the tooltip
 const benchRM = l => rm(inRM(Number(l.p.price), l.st.currency));
+const benchAge = p => {   // 2026-12-05: a benchmark chip says when it was pulled; dim past 14 days (user: "price as of")
+  const d = p.date ? Date.parse(p.date) : NaN; if (isNaN(d)) return { txt: '', cls: '' };
+  const old = Date.now() - d > 14 * 864e5;
+  return { txt: ' · ' + p.date.slice(5), cls: old ? ' style="opacity:.55" title="Pulled ' + p.date + ', over 14 days old"' : ' title="Pulled ' + p.date + '"' };
+};
 const benchLine = x => benchOf(x.id).map(l => `${esc(l.st.name)} ${esc(benchRM(l))}`).join('<br>');   // one line each: TCGplayer, eBay sold (2026-11-24)
 const sellerNames = () => [...new Set(Object.values(S.prices).flatMap(r => Object.values(r).map(p => p.seller).filter(Boolean)))].sort();
 const cheapestOf = id => { const best = bestStores(id); return listingsOf(id).filter(l => best.has(l.key)).map(l => `${listLabel(l.st, l.seller)} ${fmt(l.st, l.p)}`).join(', ') || '-'; };
@@ -3574,7 +3579,7 @@ function render() {
       const name = l.seller || l.st.name, sub = l.seller ? shopLabel(l.st) : (l.st.venue && l.st.venue !== l.st.name ? l.st.venue : '');
       return `<button type="button" class="chip${best.has(l.key) ? ' best' : ''}" data-act="price" data-card="${x.id}" data-store="${esc(l.key)}" title="Edit this price"><span class="cw">${esc(name)}</span>${sub ? `<span class="muted" title="${esc(sub)}"> · ${esc(sub)}</span>` : ''}${hasPrice(l.p) ? `<b>${esc(fmt(l.st, l.p))}</b>` : '<i>no price</i>'}</button>`;
     }).join('');
-    const bch = benchOf(x.id).map(l => `<button type="button" class="chip benchc" data-act="price" data-card="${x.id}" data-store="${esc(l.key)}" title="Benchmark (not a listing)"><span class="cw">${esc(l.st.name)}</span><span class="muted"> · benchmark</span><b title="${esc(fmt(l.st, l.p))}">${esc(benchRM(l))}</b></button>`).join('');
+    const bch = benchOf(x.id).map(l => `<button type="button" class="chip benchc" data-act="price" data-card="${x.id}" data-store="${esc(l.key)}" title="Benchmark (not a listing)"><span class="cw">${esc(l.st.name)}</span><span class="muted"${benchAge(l.p).cls}> · benchmark${benchAge(l.p).txt}</span><b title="${esc(fmt(l.st, l.p))}">${esc(benchRM(l))}</b></button>`).join('');
     return `<div class="chips">${chips}${bch}<button type="button" class="chip add" data-act="addprice" data-card="${x.id}" aria-label="Add a shop for ${esc(x.name)}">+ Add shop</button></div>`;
   };
 
