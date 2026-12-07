@@ -440,12 +440,20 @@ section { margin-bottom: 28px; }
 </div>
 <button type="button" id="detScrim" aria-label="Close product" hidden></button>
 <div id="det" role="dialog" aria-modal="true" aria-labelledby="detH" hidden></div>
-<script src="sealed.js?v=9711bf492a"></script>
+<script src="sealed.js?v=59ce548be7"></script>
 <script src="singles_sets.js?v=73dc94eeca"></script>
+<script src="sealed_jp.js?v=bc4a926388"></script>
 <script>
 // Sealed products page (2026-11-16, spec docs/superpowers/specs/2026-11-16-sealed-page-design.md): built for judging a local
 // shop price. Data: data/sealed.js from scripts/sealed_prices.py (weekly TCGplayer sold prices, last 52 weeks, USD).
 const D = typeof SEALED !== 'undefined' ? SEALED : { date: '', fx: { usd_myr: 4, date: '' }, products: [] };
+// Japan market in yen (2026-12-07): data/sealed_jp.js from scripts/sealed_jp.py = SNKRDUNK sales via samuraiswordtokyo.com/tcg-index.
+// A row gets `jp` (weekly yen) as a second chart line; rows with under 4 TCGplayer weeks use the yen series (in USD) as `h`; `extra` rows are new.
+if (typeof SEALED_JP !== 'undefined') {
+  const toUsd = wk => wk.map(w => [w[0], +(w[1] / SEALED_JP.usd_jpy).toFixed(2), w[2]]);
+  D.products.push(...SEALED_JP.extra);
+  D.products.forEach(p => { const jp = p.jp || SEALED_JP.items[p.id]; if (!jp) return; p.jp = jp; if (p.h.length < 4) { p.h = toUsd(jp); p.src = 'jp'; } });
+}
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n = v => v.toLocaleString('en-US');
@@ -725,7 +733,7 @@ function openDet(id) {
     <div class="zl"><span>Deal ≤ ${fmtCur(zoneEdges(toCur(f.fair)).deal)}</span><span>Fair</span><span>Overpriced ≥ ${fmtCur(zoneEdges(toCur(f.fair)).over)}</span></div>
     <p id="verdict" aria-live="polite"></p>` : '<p class="dfair">No recent sales on TCGplayer in the last 52 weeks, so no fair price. Check eBay.</p><p id="verdict"></p>'}
     <div class="chart" id="detChart"></div>
-    <p class="dnote"><a href="https://www.tcgplayer.com/product/${encodeURIComponent(r.id)}" target="_blank" rel="noopener">TCGplayer product page ↗</a></p>`;
+    <p class="dnote">${r.jp ? `Japan market: SNKRDUNK sales via samuraiswordtokyo.com, latest ¥${n(r.jp[r.jp.length - 1][1])}${r.src === 'jp' ? ' (the price above uses it)' : ', second line'}. ` : ''}<a href="${r.url || 'https://www.tcgplayer.com/product/' + encodeURIComponent(r.id)}" target="_blank" rel="noopener">${r.url ? 'Price history page' : 'TCGplayer product page'} ↗</a></p>`;
   $('det').hidden = $('detScrim').hidden = false;
   document.querySelector('.mshell').inert = true;   // aria-modal: Tab stays in the drawer
   document.querySelectorAll('#tBody tr').forEach(t => t.setAttribute('aria-selected', t.dataset.id === String(r.id)));
@@ -744,7 +752,8 @@ function checkPrice() {
     v.innerHTML = `<span class="badge ${{ deal: 'b-deal', fair: 'b-fair', overpriced: 'b-over' }[res.verdict]}">${lab}</span>${fmtCur(price)} is ${pct(res.pct)} vs fair ${fmtCur(fairC)}${isStale(r) ? ' · old data, check eBay' : f.n < 4 ? ' · thin data' : ''}`;
     mark.hidden = false; mark.style.left = zpos(price / fairC) + '%';
   } else { v.className = ''; v.innerHTML = ''; if (mark) mark.hidden = true; }
-  lineChart($('detChart'), r.h.length ? [{ color: 'var(--accent)', pts: r.h.map(w => ({ t: Date.parse(w[0]), y: toCur(w[1]) })) }] : [],
+  const jpLine = r.jp && r.src !== 'jp' ? [{ color: 'var(--e5)', name: 'Japan (SNKRDUNK)', pts: r.jp.map(w => ({ t: Date.parse(w[0]), y: toCur(w[1] / SEALED_JP.usd_jpy) })) }] : [];
+  lineChart($('detChart'), r.h.length ? [{ color: 'var(--accent)', name: r.src === 'jp' ? 'Japan (SNKRDUNK)' : 'TCGplayer', pts: r.h.map(w => ({ t: Date.parse(w[0]), y: toCur(w[1]) })) }, ...jpLine] : [],
     { fmtY: fmtCur, label: `Weekly sold price of ${r.name}`, hline: f && price ? { y: price, cls: 'typed' } : null });
 }
 function closeDet() {
