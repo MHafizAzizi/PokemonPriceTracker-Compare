@@ -392,6 +392,8 @@ section { margin-bottom: 28px; }
   .vt tr.vdet, .vt tr.vdet > td { display: block; } .vgrid { grid-template-columns: 1fr; }
 }
 #eraS .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.rngrow { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.rngrow .seg2 button { padding: 3px 12px; font-size: 12px; }
 .eleg { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
 .eleg .chip { display: inline-flex; align-items: center; gap: 6px; background: none; color: var(--text); padding: 0; font-size: 13px; }
 .eleg .chip i { width: 10px; height: 10px; border-radius: 2px; }
@@ -422,7 +424,7 @@ section { margin-bottom: 28px; }
       <div class="seg2" role="group" aria-label="View"><button type="button" data-view="products">Products</button><button type="button" data-view="singles">vs singles</button></div>
       <button type="button" id="fopen" class="fopen">Filters</button></header>
     <section id="eraS"><h2 class="h2">Price over time, by era<small>follows the filters</small></h2>
-      <div class="panel"><div class="eleg" id="eraLegend"></div><div class="chart" id="eraChart"></div>
+      <div class="panel"><div class="rngrow"><div class="eleg" id="eraLegend"></div><span id="eraRng"></span></div><p class="dnote" id="eraNote"></p><div class="chart" id="eraChart"></div>
       <p class="note">Each line: median % change of that era's products since their first 4 sold weeks; products with 8+ sold weeks; a week without a sale keeps the last price. % because a tin and a box can't share a price axis.</p></div></section>
     <section id="all">
       <div class="tbar" id="tbar"><input type="search" id="q" placeholder="Search product or set… e.g. 151 elite" aria-label="Search sealed products" autocomplete="off"><span class="cnt" id="cnt" aria-live="polite"></span></div>
@@ -476,7 +478,7 @@ const STALE_WEEKS = 12;
 const isStale = r => !!r.fairInfo && weeksAgo(r.fairInfo.last, D.date) > STALE_WEEKS;
 // 52-week change: last 4 sold weeks vs first 4, needs 8+ (the Tracker's old rule)
 const changeOf = h => (h.length >= 8 ? (mean(h.slice(-4).map(w => w[1])) / mean(h.slice(0, 4).map(w => w[1])) - 1) * 100 : null);
-let UI = { cur: 'rm', open: { type: true, lang: true }, view: 'products', goal: 'master' };
+let UI = { cur: 'rm', open: { type: true, lang: true }, view: 'products', goal: 'master', eraRange: '1y', detRange: 'all' };
 try { UI = { ...UI, ...JSON.parse(localStorage.getItem('cpt-sealed-ui') || '{}') }; } catch (e) { /* fine */ }
 const saveUI = () => { try { localStorage.setItem('cpt-sealed-ui', JSON.stringify(UI)); } catch (e) { /* fine */ } };
 const money = usd => (usd == null ? '–' : UI.cur === 'usd' ? '$' + usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -646,13 +648,15 @@ function lineChart(box, series, opt) {
   const W = Math.max(280, box.clientWidth || 400), H = opt.h || 220;
   const lo0 = Math.min(...ys), hi0 = Math.max(...ys), span = hi0 - lo0 || Math.abs(hi0) || 1;
   const pow = 10 ** Math.floor(Math.log10(span / 5)), step = [1, 2, 2.5, 5, 10].map(m => m * pow).find(x => span / x <= 5);
-  const lo = Math.floor(lo0 / step) * step, hi = Math.ceil(hi0 / step) * step;
-  const ticks = []; for (let v = lo; v <= hi + step / 2; v += step) ticks.push(v);
+  const pad = span * 0.06, lo = lo0 - pad, hi = hi0 + pad;   // 2026-12-07: domain hugs the data, so no empty RM 0 / -200% band
+  const ticks = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push(v);
   const left = Math.max(...ticks.map(t => opt.fmtY(t).length)) * 7 + 10, right = 10, top = 8, bottom = 22;
   const t0 = Math.min(...all.map(p => p.t)), t1 = Math.max(...all.map(p => p.t));
   const x = t => left + (t - t0) / ((t1 - t0) || 1) * (W - left - right), y = v => top + (hi - v) / ((hi - lo) || 1) * (H - top - bottom);
-  const months = []; for (const d = new Date(Date.UTC(new Date(t0).getUTCFullYear(), new Date(t0).getUTCMonth() + 1, 1)); d.getTime() <= t1; d.setUTCMonth(d.getUTCMonth() + (W < 480 ? 4 : 2))) months.push(d.getTime());
-  const mf = new Intl.DateTimeFormat('en', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+  // x labels: as many as fit (about one per 80 px), on whole months; a year or more between labels = the year only
+  const sm = (t1 - t0) / 2.63e9, stepM = [1, 2, 3, 6, 12, 24, 36].find(m => sm / m <= Math.max(2, (W - left - right) / 80)) || 36;
+  const months = []; for (const d = new Date(Date.UTC(new Date(t0).getUTCFullYear(), new Date(t0).getUTCMonth() + 1, 1)); d.getTime() <= t1; d.setUTCMonth(d.getUTCMonth() + 1)) if ((d.getUTCFullYear() * 12 + d.getUTCMonth()) % stepM === 0) months.push(d.getTime());
+  const mf = new Intl.DateTimeFormat('en', stepM >= 12 ? { year: 'numeric', timeZone: 'UTC' } : { month: 'short', year: '2-digit', timeZone: 'UTC' });
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.label)}">
     ${ticks.map(t => `<line x1="${left}" x2="${W - right}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${left - 6}" y="${y(t) + 4}" text-anchor="end">${opt.fmtY(t)}</text>`).join('')}
     ${months.map(t => `<text x="${x(t)}" y="${H - 6}" text-anchor="middle">${mf.format(t)}</text>`).join('')}
@@ -683,6 +687,14 @@ function lineChart(box, series, opt) {
   svg.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1, Home: -1e9, End: 1e9 }[e.key]; if (d) { e.preventDefault(); show(at + d); } else if (e.key === 'Escape') svg.blur(); });
 }
 
+// ---------- time range (2026-12-07, user: zoom / year slider on the charts) ----------
+const RANGES = [['1y', '1Y', 365], ['2y', '2Y', 730], ['all', 'All', 0]];
+const rangeBar = key => `<div class="seg2 rng" role="group" aria-label="Time range">${RANGES.map(r => `<button type="button" data-rng="${key}:${r[0]}" aria-pressed="${UI[key] === r[0]}">${r[1]}</button>`).join('')}</div>`;
+const rangeDays = key => RANGES.find(r => r[0] === UI[key])[2];
+const clipFrom = (h, days, end) => (days ? h.filter(w => Date.parse(w[0]) >= Date.parse(end) - days * 864e5) : h);   // end = newest week of the chart
+const newest = hs => hs.reduce((m, h) => (h.length && h[h.length - 1][0] > m ? h[h.length - 1][0] : m), '');
+const toUsdWk = wk => wk.map(w => [w[0], w[1] / SEALED_JP.usd_jpy, w[2]]);
+
 // ---------- era compare chart ----------
 // one line per era: median % change of its products (8+ sold weeks) on a weekly grid; baseline = mean of a product's
 // first 4 sold weeks; a product counts from its first sold week; a week without a sale carries its last price
@@ -703,8 +715,14 @@ function eraSeries(rs) {
     return { era, n: ps.length, pts };
   });
 }
+// 1Y = the rows as they are (TCGplayer, 52 weeks, Japan yen where a row has no TCGplayer weeks). 2Y / All = the Japan yen series of
+// the rows that have one: TCGplayer only goes back 52 weeks, and mixing the two sources made the median jump where one began.
 function drawEra(all) {
-  const ser = eraSeries(all);
+  const long = UI.eraRange !== '1y' && typeof SEALED_JP !== 'undefined';
+  const base = long ? all.filter(r => r.jp).map(r => ({ ...r, h: toUsdWk(r.jp) })) : all;
+  const end = newest(base.map(r => r.h));
+  const ser = eraSeries(base.map(r => ({ ...r, h: clipFrom(r.h, rangeDays('eraRange'), end) })));
+  $('eraNote').textContent = long ? 'Two years and All use the Japan market (SNKRDUNK, yen) of Japanese products only.' : '';
   $('eraLegend').innerHTML = ser.map(s => `<span class="chip"><i style="background:${ERA_COLOR[s.era] || 'var(--muted)'}"></i>${esc(s.era)} <small>(${n(s.n)})</small></span>`).join('');
   if (!ser.length) { $('eraChart').innerHTML = '<div class="empty">Not enough sales in this filter (needs products with 8+ sold weeks).</div>'; return; }
   // hover note: the era's median sold price that week (the products in the filter), so a Type filter gives a real price
@@ -732,6 +750,7 @@ function openDet(id) {
     <div id="zone" style="--z1:${zpos(0.85)}%;--z2:${zpos(1.3)}%"><span class="mark" hidden></span></div>
     <div class="zl"><span>Deal ≤ ${fmtCur(zoneEdges(toCur(f.fair)).deal)}</span><span>Fair</span><span>Overpriced ≥ ${fmtCur(zoneEdges(toCur(f.fair)).over)}</span></div>
     <p id="verdict" aria-live="polite"></p>` : '<p class="dfair">No recent sales on TCGplayer in the last 52 weeks, so no fair price. Check eBay.</p><p id="verdict"></p>'}
+    <div class="rngrow"><div class="eleg" id="detLeg"></div><span id="detRng">${rangeBar('detRange')}</span></div>
     <div class="chart" id="detChart"></div>
     <p class="dnote">${r.jp ? `Japan market: SNKRDUNK sales via samuraiswordtokyo.com, latest ¥${n(r.jp[r.jp.length - 1][1])}${r.src === 'jp' ? ' (the price above uses it)' : ', second line'}. ` : ''}<a href="${r.url || 'https://www.tcgplayer.com/product/' + encodeURIComponent(r.id)}" target="_blank" rel="noopener">${r.url ? 'Price history page' : 'TCGplayer product page'} ↗</a></p>`;
   $('det').hidden = $('detScrim').hidden = false;
@@ -752,8 +771,11 @@ function checkPrice() {
     v.innerHTML = `<span class="badge ${{ deal: 'b-deal', fair: 'b-fair', overpriced: 'b-over' }[res.verdict]}">${lab}</span>${fmtCur(price)} is ${pct(res.pct)} vs fair ${fmtCur(fairC)}${isStale(r) ? ' · old data, check eBay' : f.n < 4 ? ' · thin data' : ''}`;
     mark.hidden = false; mark.style.left = zpos(price / fairC) + '%';
   } else { v.className = ''; v.innerHTML = ''; if (mark) mark.hidden = true; }
-  const jpLine = r.jp && r.src !== 'jp' ? [{ color: 'var(--e5)', name: 'Japan (SNKRDUNK)', pts: r.jp.map(w => ({ t: Date.parse(w[0]), y: toCur(w[1] / SEALED_JP.usd_jpy) })) }] : [];
-  lineChart($('detChart'), r.h.length ? [{ color: 'var(--accent)', name: r.src === 'jp' ? 'Japan (SNKRDUNK)' : 'TCGplayer', pts: r.h.map(w => ({ t: Date.parse(w[0]), y: toCur(w[1]) })) }, ...jpLine] : [],
+  const days = rangeDays('detRange'), jpw = r.jp && r.src !== 'jp' ? r.jp : [], end = newest([r.h, jpw]);
+  const jpLine = jpw.length ? [{ color: 'var(--e5)', name: 'Japan (SNKRDUNK)', pts: clipFrom(jpw, days, end).map(w => ({ t: Date.parse(w[0]), y: toCur(w[1] / SEALED_JP.usd_jpy) })) }] : [];
+  const main = { color: 'var(--accent)', name: r.src === 'jp' ? 'Japan (SNKRDUNK)' : 'TCGplayer', pts: clipFrom(r.h, days, end).map(w => ({ t: Date.parse(w[0]), y: toCur(w[1]) })) };
+  $('detLeg').innerHTML = jpLine.length ? [main, ...jpLine].map(l => `<span class="chip"><i style="background:${l.color}"></i>${l.name}</span>`).join('') : '';
+  lineChart($('detChart'), r.h.length ? [main, ...jpLine] : [],
     { fmtY: fmtCur, label: `Weekly sold price of ${r.name}`, hline: f && price ? { y: price, cls: 'typed' } : null });
 }
 function closeDet() {
@@ -819,6 +841,7 @@ document.addEventListener('click', e => {
   else if (b.hasAttribute('data-reset')) { FK.forEach(k => { F[k] = []; }); F.q = ''; redraw(); }
   else if (b.dataset.view) { UI.view = b.dataset.view; saveUI(); render(); }
   else if (b.dataset.goal) { UI.goal = b.dataset.goal; saveUI(); render(); }
+  else if (b.dataset.rng) { const [k, v] = b.dataset.rng.split(':'); UI[k] = v; saveUI(); document.querySelectorAll(`[data-rng^="${k}:"]`).forEach(x => x.setAttribute('aria-pressed', x.dataset.rng === b.dataset.rng)); if (k === 'eraRange') drawEra(filtered()); else checkPrice(); }
   else if (b.dataset.cur) { UI.cur = b.dataset.cur; saveUI(); render(); if (detId) openDet(detId); }   // a typed price was in the other currency: start empty
   else if (b.dataset.sort) { const k = b.dataset.sort; if (F.sort === k) F.dir = F.dir === 'asc' ? 'desc' : 'asc'; else { F.sort = k; F.dir = 'asc'; } redraw(); }
   else if (b.dataset.page) { page += Number(b.dataset.page); render(); }
@@ -830,6 +853,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Enter' && e.target.matches('#tBody tr[data-id]')) openDet(e.target.dataset.id);
   else if (e.key === 'Enter' && e.target.matches('#vBody tr.vrow')) e.target.click();
 });
+$('eraRng').innerHTML = rangeBar('eraRange');
 render();
 </script>
 </body>
