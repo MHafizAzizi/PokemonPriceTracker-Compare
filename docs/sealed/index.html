@@ -718,11 +718,13 @@ function eraSeries(rs) {
 // 1Y = the rows as they are (TCGplayer, 52 weeks, Japan yen where a row has no TCGplayer weeks). 2Y / All = the Japan yen series of
 // the rows that have one: TCGplayer only goes back 52 weeks, and mixing the two sources made the median jump where one began.
 function drawEra(all) {
-  const long = UI.eraRange !== '1y' && typeof SEALED_JP !== 'undefined';
-  const base = long ? all.filter(r => r.jp).map(r => ({ ...r, h: toUsdWk(r.jp) })) : all;
+  const jpRows = typeof SEALED_JP !== 'undefined' ? all.filter(r => r.jp && r.jp.length >= 8) : [];
+  const long = UI.eraRange !== '1y' && jpRows.length > 0;   // no Japan row in the filter (English only): the TCGplayer rows, 52 weeks, as 1Y
+  const base = long ? jpRows.map(r => ({ ...r, h: toUsdWk(r.jp) })) : all;
   const end = newest(base.map(r => r.h));
   const ser = eraSeries(base.map(r => ({ ...r, h: clipFrom(r.h, rangeDays('eraRange'), end) })));
-  $('eraNote').textContent = long ? 'Two years and All use the Japan market (SNKRDUNK, yen) of Japanese products only.' : '';
+  $('eraNote').textContent = long ? 'Two years and All use the Japan market (SNKRDUNK, yen) of Japanese products only.'
+    : UI.eraRange !== '1y' ? 'No Japan market data in this filter: TCGplayer only goes back 52 weeks, so this shows the last year.' : '';
   $('eraLegend').innerHTML = ser.map(s => `<span class="chip"><i style="background:${ERA_COLOR[s.era] || 'var(--muted)'}"></i>${esc(s.era)} <small>(${n(s.n)})</small></span>`).join('');
   if (!ser.length) { $('eraChart').innerHTML = '<div class="empty">Not enough sales in this filter (needs products with 8+ sold weeks).</div>'; return; }
   // hover note: the era's median sold price that week (the products in the filter), so a Type filter gives a real price
