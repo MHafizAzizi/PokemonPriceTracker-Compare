@@ -970,8 +970,9 @@ function load() {
 function addBuiltIns(s) {
   if (!SEED || !SEED.collections) return s;
   const seen = new Set(s.builtinSeen || []), have = new Set(s.collections.map(c => c.id));
+  const names = new Set(s.collections.map(c => (c.name || '').trim().toLowerCase()));  // 2026-12-07: own tab with the same name = no duplicate
   SEED.collections.forEach(c => {
-    if (seen.has(c.id) || have.has(c.id)) return;
+    if (seen.has(c.id) || have.has(c.id) || names.has(c.name.trim().toLowerCase())) return;
     s.collections.push(JSON.parse(JSON.stringify(c)));
     s.cards.push(...JSON.parse(JSON.stringify(SEED.cards.filter(x => x.cid === c.id))));
   });
