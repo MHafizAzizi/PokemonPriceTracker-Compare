@@ -443,7 +443,7 @@ section { margin-bottom: 28px; }
 <button type="button" id="detScrim" aria-label="Close product" hidden></button>
 <div id="det" role="dialog" aria-modal="true" aria-labelledby="detH" hidden></div>
 <script src="sealed.js?v=ab796bf0f8"></script>
-<script src="singles_sets.js?v=73dc94eeca"></script>
+<script src="singles_sets.js?v=71ddf4de79"></script>
 <script src="sealed_jp.js?v=4396ab40e6"></script>
 <script>
 // Sealed products page (2026-11-16, spec docs/superpowers/specs/2026-11-16-sealed-page-design.md): built for judging a local
@@ -619,7 +619,7 @@ function vsDetail(s, v) {
     ${g.top.map(([nm, no, rar, p]) => `<tr><td>${esc(nm.replace(/ - [^-]+$/, ''))} <span class="sm muted">${esc(no)}</span></td><td class="sm">${esc(RAR_SHORT[rar] || rar)}</td><td class="r">${money(p)}</td></tr>`).join('')}</tbody></table></div>` : '';
   const ev = g.ev ? `<div><h3>Box value per pack, by rarity</h3><table><thead><tr><th>Rarity</th><th class="r">Odds</th><th class="r">Avg price</th><th class="r">Per pack</th></tr></thead><tbody>
     ${g.ev.map(([rar, oneIn, avg, per]) => `<tr><td>${esc(rar)}</td><td class="r">1 in ${n(oneIn)}</td><td class="r">${money(avg)}</td><td class="r">${fmtCur(toCur(per))}</td></tr>`).join('')}</tbody></table>
-    ${v.u && g.packs[v.u] ? `<p class="note">${g.packs[v.u]} packs ${v.box ? 'a box' : 'an ETB'}. Avg price = the cheapest finish of each card.</p>` : ''}</div>`
+    ${v.u && g.packs[v.u] ? `<p class="note">${g.packs[v.u]} packs ${v.box ? 'a box' : 'an ETB'}. Avg price = the cheapest finish of each card.${g.by_name ? ' Full-art, alt-art and rainbow rows are matched to cards by name, so this set is approximate.' : ''}</p>` : ''}</div>`
     : `<div><p class="note">${s.lang === 'JP' ? 'No pull rates for JP sets yet' : 'No pull rates that fit this set’s cards yet'}, so no box value and no plan.</p></div>`;
   return `<tr class="vdet"><td colspan="7"><div class="vgrid">${cost}${top}${ev}</div></td></tr>`;
 }
