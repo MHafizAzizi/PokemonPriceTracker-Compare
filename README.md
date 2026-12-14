@@ -46,7 +46,7 @@ shop, or the seller in a Facebook group or on Carousell. The page shows the chea
   [Japanese 30th Celebration](https://mhafizazizi.github.io/PokemonPriceTracker-Compare/jp-en/30th-jp/).
 - **[Market report](https://mhafizazizi.github.io/PokemonPriceTracker-Compare/market/)**: listings recorded from
   local shops and marketplaces.
-- **[Sealed products](https://mhafizazizi.github.io/PokemonPriceTracker-Compare/sealed/)**: 2,107 boxes, ETBs, tins,
+- **[Sealed products](https://mhafizazizi.github.io/PokemonPriceTracker-Compare/sealed/)**: 2,113 boxes, ETBs, tins,
   blisters, packs and decks from the XY era on. Each has its set, a fair price in RM (median of its last 4 sold weeks
   on TCGplayer) and, for 1,448 of them, the US launch price (MSRP). Type the price you see in a shop to get Deal / Fair
   / Overpriced, and compare how each era's products moved.
@@ -55,6 +55,11 @@ shop, or the seller in a Facebook group or on Carousell. The page shows the chea
 Prices on these pages are snapshots from the date shown on each page, not live prices.
 
 ## Updates
+
+**14 December 2026**
+- **Sealed**: prices refreshed. English prices (TCGplayer) now run to 7 December 2026, and so do the Japan prices
+  (SNKRDUNK) behind the 2Y and All charts. The era chart has a new **Both / EN / JP** switch. The page has 2,113
+  products, and 1,448 of them have an MSRP.
 
 **3 December 2026**
 - **Card images**: a collection that you make from the catalog or with "Add a set" now shows card images at once.

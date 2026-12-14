@@ -444,7 +444,7 @@ section { margin-bottom: 28px; }
 <div id="det" role="dialog" aria-modal="true" aria-labelledby="detH" hidden></div>
 <script src="sealed.js?v=bf77447135"></script>
 <script src="singles_sets.js?v=71ddf4de79"></script>
-<script src="sealed_jp.js?v=4396ab40e6"></script>
+<script src="sealed_jp.js?v=2b94dbf27e"></script>
 <script>
 // Sealed products page (2026-11-16, spec docs/superpowers/specs/2026-11-16-sealed-page-design.md): built for judging a local
 // shop price. Data: data/sealed.js from scripts/sealed_prices.py (weekly TCGplayer sold prices, last 52 weeks, USD).
@@ -478,7 +478,7 @@ const STALE_WEEKS = 12;
 const isStale = r => !!r.fairInfo && weeksAgo(r.fairInfo.last, D.date) > STALE_WEEKS;
 // 52-week change: last 4 sold weeks vs first 4, needs 8+ (the Tracker's old rule)
 const changeOf = h => (h.length >= 8 ? (mean(h.slice(-4).map(w => w[1])) / mean(h.slice(0, 4).map(w => w[1])) - 1) * 100 : null);
-let UI = { cur: 'rm', open: { type: true, lang: true }, view: 'products', goal: 'master', eraRange: '1y', detRange: 'all' };
+let UI = { cur: 'rm', open: { type: true, lang: true }, view: 'products', goal: 'master', eraRange: '1y', eraLang: 'all', detRange: 'all' };
 try { UI = { ...UI, ...JSON.parse(localStorage.getItem('cpt-sealed-ui') || '{}') }; } catch (e) { /* fine */ }
 const saveUI = () => { try { localStorage.setItem('cpt-sealed-ui', JSON.stringify(UI)); } catch (e) { /* fine */ } };
 const money = usd => (usd == null ? '–' : UI.cur === 'usd' ? '$' + usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -718,6 +718,7 @@ function eraSeries(rs) {
 // 1Y = the rows as they are (TCGplayer, 52 weeks, Japan yen where a row has no TCGplayer weeks). 2Y / All = the Japan yen series of
 // the rows that have one: TCGplayer only goes back 52 weeks, and mixing the two sources made the median jump where one began.
 function drawEra(all) {
+  if (UI.eraLang !== 'all') all = all.filter(r => r.lang === UI.eraLang);   // chart-only EN / JP toggle, on top of the filters
   const jpRows = typeof SEALED_JP !== 'undefined' ? all.filter(r => r.jp && r.jp.length >= 8) : [];
   const long = UI.eraRange !== '1y' && jpRows.length > 0;   // no Japan row in the filter (English only): the TCGplayer rows, 52 weeks, as 1Y
   const base = long ? jpRows.map(r => ({ ...r, h: toUsdWk(r.jp) })) : all;
@@ -843,7 +844,7 @@ document.addEventListener('click', e => {
   else if (b.hasAttribute('data-reset')) { FK.forEach(k => { F[k] = []; }); F.q = ''; redraw(); }
   else if (b.dataset.view) { UI.view = b.dataset.view; saveUI(); render(); }
   else if (b.dataset.goal) { UI.goal = b.dataset.goal; saveUI(); render(); }
-  else if (b.dataset.rng) { const [k, v] = b.dataset.rng.split(':'); UI[k] = v; saveUI(); document.querySelectorAll(`[data-rng^="${k}:"]`).forEach(x => x.setAttribute('aria-pressed', x.dataset.rng === b.dataset.rng)); if (k === 'eraRange') drawEra(filtered()); else checkPrice(); }
+  else if (b.dataset.rng) { const [k, v] = b.dataset.rng.split(':'); UI[k] = v; saveUI(); document.querySelectorAll(`[data-rng^="${k}:"]`).forEach(x => x.setAttribute('aria-pressed', x.dataset.rng === b.dataset.rng)); if (k === 'eraRange' || k === 'eraLang') drawEra(filtered()); else checkPrice(); }
   else if (b.dataset.cur) { UI.cur = b.dataset.cur; saveUI(); render(); if (detId) openDet(detId); }   // a typed price was in the other currency: start empty
   else if (b.dataset.sort) { const k = b.dataset.sort; if (F.sort === k) F.dir = F.dir === 'asc' ? 'desc' : 'asc'; else { F.sort = k; F.dir = 'asc'; } redraw(); }
   else if (b.dataset.page) { page += Number(b.dataset.page); render(); }
@@ -855,7 +856,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Enter' && e.target.matches('#tBody tr[data-id]')) openDet(e.target.dataset.id);
   else if (e.key === 'Enter' && e.target.matches('#vBody tr.vrow')) e.target.click();
 });
-$('eraRng').innerHTML = rangeBar('eraRange');
+$('eraRng').innerHTML = `<div class="seg2 rng" role="group" aria-label="Market">${[['all', 'Both'], ['EN', 'EN'], ['JP', 'JP']].map(r => `<button type="button" data-rng="eraLang:${r[0]}" aria-pressed="${UI.eraLang === r[0]}">${r[1]}</button>`).join('')}</div> ` + rangeBar('eraRange');   // EN / JP toggle (2026-12-14, user)
 render();
 </script>
 </body>
