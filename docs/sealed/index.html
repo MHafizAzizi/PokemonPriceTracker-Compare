@@ -442,9 +442,9 @@ section { margin-bottom: 28px; }
 </div>
 <button type="button" id="detScrim" aria-label="Close product" hidden></button>
 <div id="det" role="dialog" aria-modal="true" aria-labelledby="detH" hidden></div>
-<script src="sealed.js?v=bf77447135"></script>
+<script src="sealed.js?v=8c27aae687"></script>
 <script src="singles_sets.js?v=71ddf4de79"></script>
-<script src="sealed_jp.js?v=2b94dbf27e"></script>
+<script src="sealed_jp.js?v=536909ec0f"></script>
 <script>
 // Sealed products page (2026-11-16, spec docs/superpowers/specs/2026-11-16-sealed-page-design.md): built for judging a local
 // shop price. Data: data/sealed.js from scripts/sealed_prices.py (weekly TCGplayer sold prices, last 52 weeks, USD).
@@ -499,7 +499,7 @@ let ROWS = null;
 // fair price vs US launch MSRP (data/sealed_msrp.csv, hand table), in %; null without one of the two
 const vsMsrpOf = (f, msrp) => (f && msrp ? (f.fair / msrp - 1) * 100 : null);
 const rows = () => ROWS || (ROWS = D.products.map(p => { const fairInfo = fairOf(p.h);
-  return { ...p, fairInfo, change: changeOf(p.h), sold: p.h.reduce((t, w) => t + w[2], 0), vsMsrp: vsMsrpOf(fairInfo, p.msrp) }; }));
+  return { ...p, fairInfo, change: changeOf(p.h), sold: p.h.reduce((t, w) => t + w[2], 0), vsMsrp: vsMsrpOf(fairInfo, p.msrp), perPack: fairInfo && p.packs ? fairInfo.fair / p.packs : null }; }));
 
 // ---------- filters ----------
 const ERA_ORDER = ['XY', 'Sun & Moon', 'Sword & Shield', 'Scarlet & Violet', 'Mega Evolution'];
@@ -510,7 +510,7 @@ const F = { q: '', era: [], k: [], type: [], set: [], lang: [], sort: 'sold', di
 const match = (r, skip) => FK.every(k => k === skip || !F[k].length || F[k].includes(r[k]))
   && (!F.q || F.q.split(/\s+/).every(w => (r.name + ' ' + r.set + ' ' + r.type + ' ' + r.era).toLowerCase().includes(w)));
 // sort keys: natural order first ('asc'); 'desc' flips it; products without the sort value stay last either way
-const SORTS = { sold: [r => r.sold, -1], cheapest: [r => (r.fairInfo ? r.fairInfo.fair : null), 1], rise: [r => r.change, -1], set: [r => r.set, 1], msrp: [r => r.vsMsrp, -1], name: [r => r.name, 1] };
+const SORTS = { sold: [r => r.sold, -1], cheapest: [r => (r.fairInfo ? r.fairInfo.fair : null), 1], rise: [r => r.change, -1], set: [r => r.set, 1], msrp: [r => r.vsMsrp, -1], packs: [r => r.packs, -1], perpack: [r => r.perPack, 1], name: [r => r.name, 1] };
 function filtered() {
   const [get, d] = SORTS[F.sort] || SORTS.sold, s = F.dir === 'desc' ? -d : d;
   const out = rows().filter(r => match(r, null));
@@ -546,7 +546,7 @@ function fairCell(r) {
     : f.trend ? `${f.trend === 'up' ? 'rising' : 'falling'}, newest week` : '';
   return `<td class="r fairc${stale || thin ? ' muted' : ''}"><b>${money(f.fair)}</b>${note ? `<div class="sm">${note}</div>` : ''}</td>`;
 }
-const TH = [['name', 'Product', ''], ['set', 'Set', 'hs'], [null, 'Type', 'hs'], ['cheapest', 'Fair price', 'r'], ['msrp', 'MSRP', 'r hs'], [null, 'Range, 4 wks', 'r hs'], ['rise', '52 wks', 'r'], ['sold', 'Sold', 'r']];
+const TH = [['name', 'Product', ''], ['set', 'Set', 'hs'], [null, 'Type', 'hs'], ['cheapest', 'Fair price', 'r'], ['msrp', 'MSRP', 'r hs'], ['packs', 'Packs', 'r hs'], ['perpack', 'Per pack', 'r hs'], [null, 'Range, 4 wks', 'r hs'], ['rise', '52 wks', 'r'], ['sold', 'Sold', 'r']];
 const th = ([k, label, cls]) => { if (!k) return `<th class="${cls}">${label}</th>`; const on = F.sort === k;
   return `<th class="${cls}"${on ? ` aria-sort="${(SORTS[k][1] > 0) === (F.dir === 'asc') ? 'ascending' : 'descending'}"` : ''}><button type="button" class="sh${on ? ' on' : ''}" data-sort="${k}">${label}<span aria-hidden="true">${on ? (F.dir === 'asc' ? '↓' : '↑') : '↕'}</span></button></th>`; };
 function drawTable(all) {
@@ -562,9 +562,10 @@ function drawTable(all) {
       <td class="card"><span class="cn">${esc(r.name)}</span><div class="sm">${esc(r.lang)}</div></td>
       <td class="hs">${esc(r.set)}</td><td class="hs">${esc(r.type)}</td>${fairCell(r)}
       <td class="r num hs">${r.msrp ? `${money(r.msrp)}${r.vsMsrp != null ? `<div class="sm ${r.vsMsrp > 0 ? 'up' : 'dn'}">${pct(r.vsMsrp)}</div>` : ''}` : '<span class="sm muted">–</span>'}</td>
+      <td class="r num hs">${r.packs != null ? n(r.packs) : '<span class="sm muted">–</span>'}</td><td class="r num hs">${r.perPack != null ? money(r.perPack) : '<span class="sm muted">–</span>'}</td>
       <td class="r num hs sm">${r.fairInfo && r.fairInfo.n > 1 ? money(r.fairInfo.lo) + ' – ' + money(r.fairInfo.hi) : ''}</td>
       <td class="r num ${r.change > 0 ? 'up' : r.change < 0 ? 'dn' : ''}">${pct(r.change)}</td><td class="r num">${n(r.sold)}</td></tr>`).join('')
-    || '<tr><td colspan="9" class="muted">No products match. <button type="button" class="linkish" data-reset>Reset filters</button></td></tr>';
+    || '<tr><td colspan="11" class="muted">No products match. <button type="button" class="linkish" data-reset>Reset filters</button></td></tr>';
 }
 
 // ---------- vs singles (idea 10, 2026-12-04, plans/2026-12-04-sealed-vs-singles-design.md) ----------
@@ -815,7 +816,7 @@ function render() {
     + seg('JP vs EN', jp) + seg('Sealed', '', true);
 })();
 $('fx').textContent = `TCGplayer sold prices to ${D.date}, USD 1 = RM ${D.fx.usd_myr.toFixed(2)} (${D.fx.date})`;
-$('foot').innerHTML = '<b>How it is priced.</b> Weekly TCGplayer market price of each unopened product (last 52 weeks), the same source as the product page chart. Fair price = median of the last 4 weeks with sales, or the newest week when those 4 rise or fall every week; range = their lowest and highest week. 52 wks = last 4 sold weeks against the first 4, shown with 8+ sold weeks. MSRP = launch retail price from official and retailer announcements: US MSRP for EN, Japanese MSRP (tax included) for JP at the current yen rate (– = not found yet); the % under it is the fair price against it.';
+$('foot').innerHTML = '<b>How it is priced.</b> Weekly TCGplayer market price of each unopened product (last 52 weeks), the same source as the product page chart. Fair price = median of the last 4 weeks with sales, or the newest week when those 4 rise or fall every week; range = their lowest and highest week. 52 wks = last 4 sold weeks against the first 4, shown with 8+ sold weeks. MSRP = launch retail price from official and retailer announcements: US MSRP for EN, Japanese MSRP (tax included) for JP at the current yen rate (– = not found yet); the % under it is the fair price against it. Packs = booster packs inside the product (promo cards and extras are ignored; – = not known yet; English Mega Evolution, Scarlet & Violet and Sword & Shield counts use product listings and line rules. Older English and Japanese counts still need a source check); Per pack = fair price divided by Packs.';
 
 // ---------- events ----------
 const redraw = () => { page = 0; render(); };
