@@ -339,6 +339,13 @@ section { margin-bottom: 28px; }
 .seg2 { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; width: max-content; }
 .seg2 button { font: 13px var(--font); padding: 5px 14px; border: 0; background: var(--surface); color: var(--muted); cursor: pointer; }
 .seg2 button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.seg2 button { white-space: nowrap; }
+#eraS .rngrow { flex-direction: column-reverse; align-items: flex-start; gap: 10px; }   /* switches always on their own row, so a longer legend cannot push them */
+#eraRng { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+#eraS .dnote { min-height: 1.5em; }   /* market switch and range side by side */
+.mhead > div:first-child { flex: 1; min-width: 0; } .mhead { align-items: flex-start; } .mhead .seg2 { flex: none; }
+.lt td:nth-child(2) { min-width: 240px; }   /* product name no longer wraps to five lines */
+.lt td.hs:not(.r) { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
 .fairc b { font-variant-numeric: tabular-nums; }
 .fairc .sm, .fairc.muted b { color: var(--muted); }
 .lt .cn { font-weight: 600; }
@@ -478,11 +485,14 @@ const STALE_WEEKS = 12;
 const isStale = r => !!r.fairInfo && weeksAgo(r.fairInfo.last, D.date) > STALE_WEEKS;
 // 52-week change: last 4 sold weeks vs first 4, needs 8+ (the Tracker's old rule)
 const changeOf = h => (h.length >= 8 ? (mean(h.slice(-4).map(w => w[1])) / mean(h.slice(0, 4).map(w => w[1])) - 1) * 100 : null);
-let UI = { cur: 'rm', open: { type: true, lang: true }, view: 'products', goal: 'master', eraRange: '1y', eraLang: 'all', detRange: 'all' };
+let UI = { cur: 'rm', open: { type: true, lang: true }, view: 'products', goal: 'master', eraRange: '1y', eraLang: 'EN', detRange: 'all' };
 try { UI = { ...UI, ...JSON.parse(localStorage.getItem('cpt-sealed-ui') || '{}') }; } catch (e) { /* fine */ }
+if (UI.eraLang !== 'JP') UI.eraLang = 'EN';   // the Both option is gone; an old saved choice falls back to EN
 const saveUI = () => { try { localStorage.setItem('cpt-sealed-ui', JSON.stringify(UI)); } catch (e) { /* fine */ } };
 const money = usd => (usd == null ? '–' : UI.cur === 'usd' ? '$' + usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   : 'RM ' + n(Math.round(usd * D.fx.usd_myr)));
+const num = usd => money(usd).replace(/^(RM |\$)/, '');   // table cells: the unit sits in the column head
+const CUR_COLS = new Set(['Fair price', 'MSRP', 'Per pack', 'Range, 4 wks']);
 const pct = p => (p == null ? '–' : (p > 0 ? '+' : '') + (Math.abs(p) >= 100 ? n(Math.round(p)) : p.toFixed(1)) + '%');
 
 // verdict on the price you see, same thresholds as the market report (market_compare.py DEAL / OVER)
@@ -544,7 +554,7 @@ function fairCell(r) {
   const stale = isStale(r), thin = f.n < 4;
   const note = stale ? `last sold ${weeksAgo(f.last, D.date)} weeks ago` : thin ? `thin data, ${f.n} wk${f.n > 1 ? 's' : ''}`
     : f.trend ? `${f.trend === 'up' ? 'rising' : 'falling'}, newest week` : '';
-  return `<td class="r fairc${stale || thin ? ' muted' : ''}"><b>${money(f.fair)}</b>${note ? `<div class="sm">${note}</div>` : ''}</td>`;
+  return `<td class="r fairc${stale || thin ? ' muted' : ''}"><b>${num(f.fair)}</b>${note ? `<div class="sm">${note}</div>` : ''}</td>`;
 }
 const TH = [['name', 'Product', ''], ['set', 'Set', 'hs'], [null, 'Type', 'hs'], ['cheapest', 'Fair price', 'r'], ['msrp', 'MSRP', 'r hs'], ['packs', 'Packs', 'r hs'], ['perpack', 'Per pack', 'r hs'], [null, 'Range, 4 wks', 'r hs'], ['rise', '52 wks', 'r'], ['sold', 'Sold', 'r']];
 const th = ([k, label, cls]) => { if (!k) return `<th class="${cls}">${label}</th>`; const on = F.sort === k;
@@ -557,13 +567,13 @@ function drawTable(all) {
     <span class="pg">Page <select data-jump aria-label="Go to page">${Array.from({ length: pages }, (_, i) => `<option value="${i}"${i === page ? ' selected' : ''}>${i + 1}</option>`).join('')}</select> / ${pages}</span>
     <button type="button" data-page="1"${page >= pages - 1 ? ' disabled' : ''}>Next →</button><span class="muted">rows ${n(from + 1)}–${n(from + out.length)} of ${n(all.length)}</span>`;
   $('pgTop').innerHTML = $('pgBot').innerHTML = pager;
-  $('tHead').innerHTML = `<tr><th class="img"><span class="vh">Image</span></th>${TH.map(th).join('')}</tr>`;
+  $('tHead').innerHTML = `<tr><th class="img"><span class="vh">Image</span></th>${TH.map(t => th(CUR_COLS.has(t[1]) ? [t[0], `${t[1]} (${UI.cur === 'usd' ? 'USD' : 'RM'})`, t[2]] : t)).join('')}</tr>`;
   $('tBody').innerHTML = out.map(r => `<tr data-id="${r.id}" tabindex="0"><td class="img">${img(r)}</td>
       <td class="card"><span class="cn">${esc(r.name)}</span><div class="sm">${esc(r.lang)}</div></td>
       <td class="hs">${esc(r.set)}</td><td class="hs">${esc(r.type)}</td>${fairCell(r)}
-      <td class="r num hs">${r.msrp ? `${money(r.msrp)}${r.vsMsrp != null ? `<div class="sm ${r.vsMsrp > 0 ? 'up' : 'dn'}">${pct(r.vsMsrp)}</div>` : ''}` : '<span class="sm muted">–</span>'}</td>
-      <td class="r num hs">${r.packs != null ? n(r.packs) : '<span class="sm muted">–</span>'}</td><td class="r num hs">${r.perPack != null ? money(r.perPack) : '<span class="sm muted">–</span>'}</td>
-      <td class="r num hs sm">${r.fairInfo && r.fairInfo.n > 1 ? money(r.fairInfo.lo) + ' – ' + money(r.fairInfo.hi) : ''}</td>
+      <td class="r num hs">${r.msrp ? `${num(r.msrp)}${r.vsMsrp != null ? `<div class="sm ${r.vsMsrp > 0 ? 'up' : 'dn'}">${pct(r.vsMsrp)}</div>` : ''}` : '<span class="sm muted">–</span>'}</td>
+      <td class="r num hs">${r.packs != null ? n(r.packs) : '<span class="sm muted">–</span>'}</td><td class="r num hs">${r.perPack != null ? num(r.perPack) : '<span class="sm muted">–</span>'}</td>
+      <td class="r num hs sm">${r.fairInfo && r.fairInfo.n > 1 ? num(r.fairInfo.lo) + ' – ' + num(r.fairInfo.hi) : ''}</td>
       <td class="r num ${r.change > 0 ? 'up' : r.change < 0 ? 'dn' : ''}">${pct(r.change)}</td><td class="r num">${n(r.sold)}</td></tr>`).join('')
     || '<tr><td colspan="11" class="muted">No products match. <button type="button" class="linkish" data-reset>Reset filters</button></td></tr>';
 }
@@ -719,7 +729,7 @@ function eraSeries(rs) {
 // 1Y = the rows as they are (TCGplayer, 52 weeks, Japan yen where a row has no TCGplayer weeks). 2Y / All = the Japan yen series of
 // the rows that have one: TCGplayer only goes back 52 weeks, and mixing the two sources made the median jump where one began.
 function drawEra(all) {
-  if (UI.eraLang !== 'all') all = all.filter(r => r.lang === UI.eraLang);   // chart-only EN / JP toggle, on top of the filters
+  all = all.filter(r => r.lang === UI.eraLang);   // chart-only EN / JP toggle, on top of the filters
   const jpRows = typeof SEALED_JP !== 'undefined' ? all.filter(r => r.jp && r.jp.length >= 8) : [];
   const long = UI.eraRange !== '1y' && jpRows.length > 0;   // no Japan row in the filter (English only): the TCGplayer rows, 52 weeks, as 1Y
   const base = long ? jpRows.map(r => ({ ...r, h: toUsdWk(r.jp) })) : all;
@@ -857,7 +867,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Enter' && e.target.matches('#tBody tr[data-id]')) openDet(e.target.dataset.id);
   else if (e.key === 'Enter' && e.target.matches('#vBody tr.vrow')) e.target.click();
 });
-$('eraRng').innerHTML = `<div class="seg2 rng" role="group" aria-label="Market">${[['all', 'Both'], ['EN', 'EN'], ['JP', 'JP']].map(r => `<button type="button" data-rng="eraLang:${r[0]}" aria-pressed="${UI.eraLang === r[0]}">${r[1]}</button>`).join('')}</div> ` + rangeBar('eraRange');   // EN / JP toggle (2026-12-14, user)
+$('eraRng').innerHTML = `<div class="seg2 rng" role="group" aria-label="Market">${[['EN', 'EN'], ['JP', 'JP']].map(r => `<button type="button" data-rng="eraLang:${r[0]}" aria-pressed="${UI.eraLang === r[0]}">${r[1]}</button>`).join('')}</div> ` + rangeBar('eraRange');   // EN / JP toggle (2026-12-14, user)
 render();
 </script>
 </body>
