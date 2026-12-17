@@ -729,6 +729,11 @@ button:active:not(:disabled), .btn:active, a.pill-link:active { transform: trans
   .li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; width: 100%; text-align: left; padding: 12px 12px; margin-bottom: 8px; }
   .li .who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .li .ven { color: var(--muted); font-size: 12px; }
+  .bench-price { border: 1px solid var(--line); }
+  .bench-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .bench-actions .bench-link { color: var(--accent); text-decoration: none; }
+  .bench-actions .bench-link:hover { text-decoration: underline; }
+  .bench-actions > * { display: inline-flex; align-items: center; min-height: 44px; }
   .li.was { opacity: .5; }
   .li .p { grid-row: 1 / 3; grid-column: 2; align-self: center; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .li .p i { font-weight: 400; color: var(--muted); font-style: normal; font-size: 14px; }
@@ -3496,6 +3501,51 @@ function storePage(st) {
     ${listPager(n, pages, from, from + page.length, 'bottom')}`
     : `<div class="panel"><div class="empty">${all.length ? 'No listings match the filters. <button type="button" class="small" data-act="resetf">Reset filters</button>' : 'No listings yet.'}</div></div>`}`;
 }
+function benchmarkDestination(card, listing) {
+  const { st, p } = listing;
+  const source = [st.name, st.venue, st.notes].filter(Boolean).join(' ');
+  const saved = String(p.url || '').trim();
+  if (/^https?:\/\//i.test(saved) && URL.canParse(saved)) return { href: saved, label: 'Open source' };
+
+  const japanese = card.alt || card.name;
+  const number = card.number || '';
+  const set = card.set || '';
+  const finish = { reverse: 'reverse holo', holo: 'holo', first: '1st edition', pokeball: 'Poke Ball', masterball: 'Master Ball' }[card.variant];
+  const query = (...parts) => parts.filter(Boolean).join(' ');
+  const search = (base, params, label = 'Search listings') => ({ href: base + '?' + new URLSearchParams(params), label });
+
+  if (/ebay|poketrace/i.test(source)) {
+    const name = card.lang === 'JP' ? japanese : card.name;
+    return search('https://www.ebay.com/sch/i.html', { _nkw: query(name, set, number, finish), LH_Sold: '1', LH_Complete: '1' }, 'View sold listings');
+  }
+  if (/mercari/i.test(source)) {
+    const jpFinish = { reverse: 'ミラー', first: '初版', pokeball: 'モンスターボールミラー', masterball: 'マスターボールミラー' }[card.variant];
+    return search('https://jp.mercari.com/search', { keyword: query(japanese, number, jpFinish), status: 'sold_out' }, 'View sold listings');
+  }
+  if (/yuyu[ -]?tei/i.test(source)) {
+    return search('https://yuyu-tei.jp/sell/poc/s/search', { search_word: japanese });
+  }
+  if (/tcgplayer|tcgcsv/i.test(source)) {
+    const jp = /tcgplayer\s+(?:jp\b|japan\b)/i.test(source) || st.id === 'tcgplayerjpusd01';
+    const productLineName = jp ? 'pokemon-japan' : 'pokemon';
+    // TCGplayer searches product names; a collector number can exclude cards whose title omits it.
+    return search(`https://www.tcgplayer.com/search/${productLineName}/product`, { productLineName, q: card.name, view: 'grid' });
+  }
+  return null;
+}
+
+function renderBenchmark(card, listing) {
+  const { st, p, key } = listing;
+  const dest = benchmarkDestination(card, listing);
+  const priceType = /poketrace|mercari/i.test(st.notes) ? 'sold median' : /yuyu/i.test(st.notes) ? 'shop price' : 'market price';
+  return `<div class="li bench-price">
+    <span class="who">${esc(st.name)}</span><span class="ven">${priceType}${p.note ? ' · ' + esc(p.note) : ''} · ${esc(fmt(st, p))}${p.date ? ' · ' + esc(p.date) : ''}</span>
+    <span class="p">${esc(benchRM(listing))}</span>
+    <div class="bench-actions">${dest ? `<a class="bench-link" href="${esc(dest.href)}" target="_blank" rel="noopener noreferrer" aria-label="${dest.label} on ${esc(st.name)} (opens in a new tab)">${dest.label} ↗</a>` : ''}
+      <button type="button" class="small" data-act="price" data-card="${esc(card.id)}" data-store="${esc(key)}" aria-label="Edit price for ${esc(st.name)}">Edit price</button>
+    </div></div>`;
+}
+
 function renderDet() {
   const box = $('#detIn');
   const close = `<button type="button" class="icon" data-act="pane" data-id="det"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
@@ -3506,6 +3556,7 @@ function renderDet() {
   const best = x.owned ? new Set() : bestStores(x.id), src = thumbSrc(x), o = otherLangs(x), own = minPrice(x), u = untrackedLangs(x);
   const tw = src && !thumbSrc0(x) && !ownCatSrc(x) && twinScan(x);
   const low = o.length ? Math.min(...o.map(k => k.best)) : Infinity;
+  const benchmarks = benchOf(x.id);
   const L = shopsOf(x.id).map(l => `<button type="button" class="li${best.has(l.key) ? ' best' : ''}${x.owned ? ' was' : ''}" data-act="price" data-card="${x.id}" data-store="${esc(l.key)}" title="Edit this price">
       <span class="who">${esc(l.seller || l.st.name)}</span><span class="ven">${esc(l.seller ? shopLabel(l.st) : (l.st.venue || l.st.type || ''))}${l.p.date ? ' · ' + esc(l.p.date) : ''}</span>
       <span class="p">${hasPrice(l.p) ? esc(fmt(l.st, l.p)) : '<i>no price</i>'}</span></button>`).join('');
@@ -3514,7 +3565,7 @@ function renderDet() {
       <div><h2>${esc(x.name)}</h2>${tw ? `<p class="muted">Scan: ${esc((LANGS.find(([c]) => c === tw.lang) || [tw.lang, tw.lang])[1])} print (same art)</p>` : ''}${x.alt ? `<p class="muted">${esc(x.alt)}</p>` : ''}<p class="muted">${esc(x.set || '')}${x.number ? ' · ' + esc(x.number) : ''}</p>${metaLine(x)}${badge(x)}</div></div>
     <h3>Shops (${shopsOf(x.id).length})</h3>${x.owned && L ? '<p class="muted">Owned: these prices are kept as history.</p>' : ''}${L || '<p class="muted">No shops yet.</p>'}
     <button type="button" class="add-wide" data-act="addprice" data-card="${x.id}">+ Add shop or seller</button>
-    ${benchOf(x.id).length ? `<h3>Benchmark</h3>${benchOf(x.id).map(l => `<button type="button" class="li" data-act="price" data-card="${x.id}" data-store="${esc(l.key)}" title="Benchmark, not a listing"><span class="who">${esc(l.st.name)}</span><span class="ven">${/poketrace|mercari/i.test(l.st.notes) ? 'sold median' : /yuyu/i.test(l.st.notes) ? 'shop price' : 'market price'}${l.p.note ? ' · ' + esc(l.p.note) : ''} · ${esc(fmt(l.st, l.p))}${l.p.date ? ' · ' + esc(l.p.date) : ''}</span><span class="p">${esc(benchRM(l))}</span></button>`).join('')}` : ''}
+    ${benchmarks.length ? `<h3>Benchmark</h3>${benchmarks.map(l => renderBenchmark(x, l)).join('')}` : ''}
     ${o.length ? `<h3>Other languages</h3>${o.map(k => `<div class="ol" data-lang="${esc(k.lang)}"><span>${esc((LANGS.find(([c]) => c === k.lang) || [k.lang, k.lang])[1])}</span><span${k.best === low && low < own ? ' class="best"' : ''}>${k.best === Infinity ? 'no price' : rm(k.best)}</span></div>`).join('')}` : ''}
     ${u.length ? `${o.length ? '' : '<h3>Other languages</h3>'}${u.map((r, i) => `<div class="oln" data-lang="${esc(r.lang)}"><span>${(i ? u[i - 1].lang : o.length ? o[o.length - 1].lang : '') === r.lang ? '' : esc((LANGS.find(([c]) => c === r.lang) || [r.lang, r.lang])[1])}</span><span>${esc(r.set)} · ${esc(r.number)}${r.rarity ? ' · ' + esc(tierOf(r.rarity, r)) : ''} — not in your collections</span></div>`).join('')}` : ''}
     <label class="det-found"><input type="checkbox" data-found="${x.id}"${x.found ? ' checked' : ''}> Found / available</label>
